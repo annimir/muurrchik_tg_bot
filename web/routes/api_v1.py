@@ -6,6 +6,7 @@ from config.config import config
 from database.news import list_public_news
 from database.queries import db
 from database.tierlists import list_user_tier_lists
+from web.api_models import MediaItem, MediaPage, NewsItem, PlayerProfile, PlayerSummary
 from web.queries import (
     count_media, get_public_user, list_media,
 )
@@ -151,7 +152,7 @@ def _page(items, total, page):
     return {'items': items, 'page': page, 'pages': max(ceil(total / PAGE_SIZE), 1), 'total': total}
 
 
-@router.get('/media')
+@router.get('/media', response_model=MediaPage, response_model_exclude_none=True, summary='Материалы галереи')
 def api_media(
     kind: str = '', tag: str = '', sort: str = 'newest',
     date_from: str = '', date_to: str = '', page: int = Query(1, ge=1),
@@ -180,7 +181,7 @@ def api_media(
     return _page([_media_item(row) for row in rows], total, page)
 
 
-@router.get('/media/{usage_id}')
+@router.get('/media/{usage_id}', response_model=MediaItem, response_model_exclude_none=True, summary='Материал галереи')
 def api_media_detail(usage_id: int):
     rows = list_media(usage_id=usage_id, limit=1)
     if not rows:
@@ -188,17 +189,17 @@ def api_media_detail(usage_id: int):
     return _media_item(rows[0])
 
 
-@router.get('/news')
+@router.get('/news', response_model=list[NewsItem], response_model_exclude_none=True, summary='Опубликованные новости')
 def api_news():
     return [_news_item(row) for row in list_public_news()]
 
 
-@router.get('/players')
+@router.get('/players', response_model=list[PlayerSummary], response_model_exclude_none=True, summary='Игроки сообщества')
 def api_players():
     return [_player_summary(row) for row in _player_rows()]
 
 
-@router.get('/players/{slug}')
+@router.get('/players/{slug}', response_model=PlayerProfile, response_model_exclude_none=True, summary='Профиль игрока')
 def api_player(slug: str):
     try:
         user_id = int(slug)

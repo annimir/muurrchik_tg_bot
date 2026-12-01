@@ -128,3 +128,24 @@ class PublicApiTests(PostgresTestCase):
         self.assertEqual(self.client.get('/api/v1/players/not-a-player').status_code, 404)
         self.assertEqual(self.client.get('/api/v1/players/999999').status_code, 404)
         self.assertEqual(self.client.get('/static/api-media-link.svg').status_code, 200)
+
+    def test_openapi_schema_contains_routes_and_response_models(self):
+        response = self.client.get(
+            '/api/v1/openapi.json', headers={'Origin': 'https://next.murrlestia.ru'},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.headers['access-control-allow-origin'], 'https://next.murrlestia.ru')
+        schema = response.json()
+        self.assertEqual(schema['info']['title'], 'P.A.I.M.O.N. — архив сообщества')
+        self.assertEqual(set(schema['paths']), {
+            '/api/v1/media', '/api/v1/media/{usage_id}', '/api/v1/news',
+            '/api/v1/players', '/api/v1/players/{slug}',
+        })
+        self.assertEqual(
+            schema['paths']['/api/v1/media']['get']['responses']['200']['content']['application/json']['schema']['$ref'],
+            '#/components/schemas/MediaPage',
+        )
+        self.assertIn('MediaItem', schema['components']['schemas'])
+        self.assertIn('PlayerProfile', schema['components']['schemas'])
+        self.assertEqual(self.client.get('/docs').status_code, 404)
+        self.assertEqual(self.client.get('/api/v1/docs').status_code, 404)

@@ -4,6 +4,7 @@ from pathlib import Path
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
+from fastapi.openapi.utils import get_openapi
 from fastapi.staticfiles import StaticFiles
 
 from web.rendering import templates
@@ -20,7 +21,7 @@ def create_app():
         title='P.A.I.M.O.N. — архив сообщества',
         docs_url=None,
         redoc_url=None,
-        openapi_url=None,
+        openapi_url='/api/v1/openapi.json',
     )
     app.add_middleware(GZipMiddleware, minimum_size=1000)
     app.add_middleware(
@@ -45,6 +46,18 @@ def create_app():
     app.include_router(news_admin.router)
     app.include_router(calendar.router)
     app.include_router(calendar_activity.router)
+
+    def public_openapi():
+        if app.openapi_schema is None:
+            schema = get_openapi(title=app.title, version=app.version, routes=app.routes)
+            schema['paths'] = {
+                path: operations for path, operations in schema['paths'].items()
+                if path.startswith('/api/v1/')
+            }
+            app.openapi_schema = schema
+        return app.openapi_schema
+
+    app.openapi = public_openapi
 
     @app.middleware('http')
     async def security_headers(request: Request, call_next):
