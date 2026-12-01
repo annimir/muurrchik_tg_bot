@@ -54,6 +54,31 @@ def create_app():
                 path: operations for path, operations in schema['paths'].items()
                 if path.startswith('/api/v1/')
             }
+
+            def schema_refs(value):
+                refs = set()
+                if isinstance(value, dict):
+                    for key, item in value.items():
+                        if key == '$ref' and isinstance(item, str) and item.startswith('#/components/schemas/'):
+                            refs.add(item.rsplit('/', 1)[-1])
+                        else:
+                            refs.update(schema_refs(item))
+                elif isinstance(value, list):
+                    for item in value:
+                        refs.update(schema_refs(item))
+                return refs
+
+            used = schema_refs(schema['paths'])
+            pending = set(used)
+            while pending:
+                name = pending.pop()
+                related = schema_refs(schema['components']['schemas'].get(name, {}))
+                pending.update(related - used)
+                used.update(related)
+            schema['components']['schemas'] = {
+                name: model for name, model in schema['components']['schemas'].items()
+                if name in used
+            }
             app.openapi_schema = schema
         return app.openapi_schema
 
