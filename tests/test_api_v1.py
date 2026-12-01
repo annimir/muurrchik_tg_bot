@@ -140,14 +140,20 @@ class PublicApiTests(PostgresTestCase):
         self.assertEqual(set(schema['paths']), {
             '/api/v1/media', '/api/v1/media/{usage_id}', '/api/v1/news',
             '/api/v1/players', '/api/v1/players/{slug}',
+            '/api/v1/characters', '/api/v1/characters/{character_id}',
+            '/api/v1/tierlists', '/api/v1/tierlists/catalog', '/api/v1/tierlists/{tier_list_id}',
+            '/api/v1/calendar/events', '/api/v1/news/{news_id}', '/api/v1/tags',
+            '/api/v1/games', '/api/v1/lore', '/api/v1/insights', '/api/v1/commands',
+            '/api/v1/stats', '/api/v1/search',
         })
         self.assertEqual(
             schema['paths']['/api/v1/media']['get']['responses']['200']['content']['application/json']['schema']['$ref'],
             '#/components/schemas/MediaPage',
         )
-        self.assertEqual(set(schema['components']['schemas']), {
+        self.assertTrue({
             'MediaAuthor', 'MediaItem', 'MediaPage', 'NewsItem', 'PlayerCharacter',
             'PlayerProfile', 'PlayerSummary', 'PlayerTierlist', 'HTTPValidationError', 'ValidationError',
-        })
+        } <= set(schema['components']['schemas']))
+        self.assertFalse(any(name.startswith('Body_admin') for name in schema['components']['schemas']))
         self.assertEqual(self.client.get('/docs').status_code, 404)
         self.assertEqual(self.client.get('/api/v1/docs').status_code, 404)

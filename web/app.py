@@ -9,7 +9,7 @@ from fastapi.staticfiles import StaticFiles
 
 from web.rendering import templates
 from web.routes import (
-    account, admin, api_v1, calendar, calendar_activity, news, news_admin, public,
+    account, admin, api_catalog, api_v1, calendar, calendar_activity, news, news_admin, public,
     tierlist_catalog_admin, tierlists, wishes,
 )
 
@@ -36,6 +36,7 @@ def create_app():
     )
     app.mount('/static', StaticFiles(directory=Path(__file__).resolve().parent / 'static'), name='static')
     app.include_router(api_v1.router)
+    app.include_router(api_catalog.router)
     app.include_router(public.router)
     app.include_router(admin.router)
     app.include_router(wishes.router)

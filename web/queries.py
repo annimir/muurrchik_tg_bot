@@ -309,7 +309,7 @@ def list_characters(limit=30, offset=0):
     return db(
         '''
         SELECT c.id, c.name, c.description, c.photo_file_id, c.photo_position_x, c.photo_position_y, c.is_primary,
-            c.birth_date, u.id AS owner_id, u.tag AS owner_tag,
+            c.birth_date, c.wiki_url, u.id AS owner_id, u.tag AS owner_tag,
             p.name AS position_name, (SELECT STRING_AGG(DISTINCT aff.name, ', ' ORDER BY aff.name)
              FROM affiliations aff
              WHERE aff.id = c.affiliation_id OR EXISTS (

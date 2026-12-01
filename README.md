@@ -199,13 +199,22 @@ python -m web.chat_insights result.json
 Для React-фронтенда `next.murrlestia.ru` существует версионированный JSON API без
 операций записи:
 
-- `GET /api/v1/media` — галерея по 24 материала с `page/pages/total`; параметры
-  `kind=photo|video|link`, `tag`, `sort=newest|oldest`, `date_from`, `date_to`, `page`;
-- `GET /api/v1/media/{id}` — материал с тегами и публичным автором;
-- `GET /api/v1/news` — опубликованные новости;
-- `GET /api/v1/players` — игроки, титулы, игры и персонажи;
-- `GET /api/v1/players/{slug}` — профиль, работы, тирлисты и новости игрока;
-  `slug` соответствует внутреннему публичному ID пользователя в строковом виде.
+- `GET /api/v1/media` и `/media/{id}` — галерея по 24 материала с
+  `page/pages/total`, фильтрами и сортировкой;
+- `GET /api/v1/news` и `/news/{id}` — список и полная опубликованная новость;
+- `GET /api/v1/players` и `/players/{slug}` — игроки и профили;
+- `GET /api/v1/characters` и `/characters/{id}` — персонажи, владельцы,
+  принадлежности, теги и связанные материалы;
+- `GET /api/v1/tierlists`, `/tierlists/{id}` и `/tierlists/catalog` — публичные
+  тирлисты, раскладки и игровой каталог;
+- `GET /api/v1/calendar/events` — события сообщества, циклы активностей и дни
+  рождения; параметры `date_from`, `date_to`, `game`, `type`;
+- `GET /api/v1/tags` и `/games` — активные теги и игры;
+- `GET /api/v1/lore` и `/insights` — летопись, облако слов и карта чата;
+- `GET /api/v1/commands` — справочник команд бота;
+- `GET /api/v1/stats` — публичные счётчики;
+- `GET /api/v1/search?q=...` — поиск по медиа, игрокам, персонажам, тегам,
+  новостям и тирлистам, до восьми результатов в каждой группе.
 
 `video_link` преобразуется в `link`. Размеры изображений не выдумываются сервером:
 React измеряет их после загрузки. Ссылки на файлы используют существующие публичные
