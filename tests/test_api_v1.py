@@ -145,7 +145,9 @@ class PublicApiTests(PostgresTestCase):
             schema['paths']['/api/v1/media']['get']['responses']['200']['content']['application/json']['schema']['$ref'],
             '#/components/schemas/MediaPage',
         )
-        self.assertIn('MediaItem', schema['components']['schemas'])
-        self.assertIn('PlayerProfile', schema['components']['schemas'])
+        self.assertEqual(set(schema['components']['schemas']), {
+            'MediaAuthor', 'MediaItem', 'MediaPage', 'NewsItem', 'PlayerCharacter',
+            'PlayerProfile', 'PlayerSummary', 'PlayerTierlist', 'HTTPValidationError', 'ValidationError',
+        })
         self.assertEqual(self.client.get('/docs').status_code, 404)
         self.assertEqual(self.client.get('/api/v1/docs').status_code, 404)
