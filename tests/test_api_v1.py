@@ -1,0 +1,130 @@
+import unittest
+
+from fastapi.testclient import TestClient
+
+from tests.postgres_support import TEST_POSTGRES_DSN, PostgresTestCase, queries
+
+
+@unittest.skipUnless(TEST_POSTGRES_DSN, 'Требуется TEST_POSTGRES_DSN')
+class PublicApiTests(PostgresTestCase):
+    def setUp(self):
+        super().setUp()
+        from web.app import create_app
+
+        self.client = TestClient(create_app())
+        self.user = queries.ensure_user(100, 'player')
+        queries.db(
+            "INSERT INTO games (code, name) VALUES ('genshin', 'Genshin Impact')"
+        ).close()
+        queries.toggle_user_game(self.user['id'], 'genshin')
+        queries.upsert_user_card_bio(self.user['id'], 'Public bio')
+        queries.set_birthday(self.user['tg_id'], self.user['tag'], 5, 1, 2000)
+        queries.db(
+            'INSERT INTO user_titles (user_id, name) VALUES (%s, %s)',
+            (self.user['id'], 'Архонт тестов'),
+        ).close()
+        self.character = queries.create_character_row(
+            self.user['id'], 'Hero', None, 'photo-file', 'Character bio', True,
+        )
+        self.tag = queries.create_tag('adventure')
+        queries.log_tag_usage(
+            self.tag['id'], 10, self.user['tg_id'], 'photo', chat_id=200,
+            media_file_id='photo-file', media_file_unique_id='photo-unique',
+            caption='Forest photo #adventure',
+        )
+        queries.log_tag_usage(
+            self.tag['id'], 11, self.user['tg_id'], 'video_link', chat_id=200,
+            media_url='https://youtu.be/video-id', caption='Video link',
+        )
+
+    def tearDown(self):
+        self.client.close()
+
+    def test_media_filters_details_and_cors(self):
+        response = self.client.get(
+            '/api/v1/media?kind=photo&tag=Adventure', headers={'Origin': 'https://next.murrlestia.ru'},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.headers['access-control-allow-origin'], 'https://next.murrlestia.ru')
+        payload = response.json()
+        self.assertEqual(payload['total'], 1)
+        self.assertEqual(payload['page'], 1)
+        self.assertEqual(payload['pages'], 1)
+        item = payload['items'][0]
+        self.assertEqual(item['kind'], 'photo')
+        self.assertEqual(item['alt'], 'Forest photo')
+        self.assertEqual(item['author']['href'], f'/users/{self.user["id"]}')
+        self.assertEqual(item['tags'], ['adventure'])
+        self.assertNotIn('width', item)
+        self.assertNotIn('tg_id', item)
+
+        detail = self.client.get(f'/api/v1/media/{item["id"]}')
+        self.assertEqual(detail.status_code, 200)
+        self.assertEqual(detail.json(), item)
+        self.assertEqual(self.client.post(f'/api/v1/media/{item["id"]}').status_code, 405)
+
+        links = self.client.get('/api/v1/media?kind=link').json()
+        self.assertEqual(links['total'], 1)
+        self.assertEqual(links['items'][0]['kind'], 'link')
+        self.assertEqual(links['items'][0]['sourceUrl'], 'https://youtu.be/video-id')
+        self.assertTrue(links['items'][0]['image'].endswith('/static/api-media-link.svg'))
+
+        self.assertEqual(self.client.get('/api/v1/media?tag=unknown').json()['total'], 0)
+        self.assertEqual(self.client.get('/api/v1/media?kind=unknown').status_code, 400)
+        self.assertEqual(self.client.get('/api/v1/media?date_from=invalid').status_code, 400)
+        self.assertEqual(self.client.get('/api/v1/media/999999').status_code, 404)
+        self.assertEqual(self.client.get('/api/v1/media?page=0').status_code, 422)
+        self.assertNotIn(
+            'access-control-allow-origin',
+            self.client.get('/api/v1/media', headers={'Origin': 'https://example.com'}).headers,
+        )
+
+    def test_players_profiles_and_news(self):
+        from database.news import create_news
+
+        news = create_news(100, 'Public news', 'Summary', 'Full text', True)
+        tier_list = queries.db(
+            'INSERT INTO tier_list (user_id, title) VALUES (%s, %s) RETURNING *',
+            (self.user['id'], 'My tier list'),
+        ).one()
+        queries.db(
+            'INSERT INTO tier_list_game (tier_list_id, game_code) VALUES (%s, %s)',
+            (tier_list['id'], 'genshin'),
+        ).close()
+
+        players = self.client.get('/api/v1/players')
+        self.assertEqual(players.status_code, 200)
+        summary = players.json()[0]
+        self.assertEqual(summary['slug'], str(self.user['id']))
+        self.assertEqual(summary['name'], 'player')
+        self.assertEqual(summary['role'], 'Архонт тестов')
+        self.assertEqual(summary['games'], ['Genshin Impact'])
+        self.assertEqual(summary['characters'][0]['name'], 'Hero')
+        self.assertNotIn('tg_id', summary)
+
+        response = self.client.get(f'/api/v1/players/{self.user["id"]}')
+        self.assertEqual(response.status_code, 200)
+        profile = response.json()
+        self.assertEqual(profile['bio'], 'Public bio')
+        self.assertEqual(profile['birthday'], '5 января 2000')
+        self.assertEqual(profile['media'][0]['author']['name'], 'player')
+        self.assertEqual(profile['tierlists'], [{
+            'title': 'My tier list',
+            'game': 'Genshin Impact',
+            'href': f'http://testserver/tierlists/{tier_list["id"]}',
+        }])
+        self.assertEqual(profile['news'], [{
+            'id': str(news['id']),
+            'title': 'Public news',
+            'description': 'Summary',
+            'publishedAt': news['published_at'].date().isoformat(),
+            'href': f'http://testserver/news/{news["id"]}',
+            'authorSlug': str(self.user['id']),
+        }])
+
+        news_response = self.client.get('/api/v1/news')
+        self.assertEqual(news_response.status_code, 200)
+        self.assertEqual(news_response.json(), profile['news'])
+        self.assertEqual(self.client.get('/api/v1/players/not-a-player').status_code, 404)
+        self.assertEqual(self.client.get('/api/v1/players/999999').status_code, 404)
+        self.assertEqual(self.client.get('/static/api-media-link.svg').status_code, 200)

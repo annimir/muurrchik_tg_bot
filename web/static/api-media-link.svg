@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="900" viewBox="0 0 1200 900" role="img" aria-label="Ссылка на видео">
+  <rect width="1200" height="900" rx="48" fill="#17151d"/>
+  <circle cx="600" cy="420" r="150" fill="#2b2633"/>
+  <path d="M555 330 705 420 555 510Z" fill="#e7b86a"/>
+  <text x="600" y="670" fill="#f4eff7" font-family="sans-serif" font-size="44" text-anchor="middle">Открыть видео</text>
+</svg>
