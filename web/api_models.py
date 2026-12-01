@@ -1,4 +1,4 @@
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel
 
@@ -65,3 +65,220 @@ class PlayerProfile(PlayerSummary):
     tierlists: list[PlayerTierlist]
     media: list[MediaItem]
     news: list[NewsItem]
+
+
+class Tag(BaseModel):
+    id: int
+    name: str
+    aliases: list[str] = []
+
+
+class Game(BaseModel):
+    code: str
+    name: str
+
+
+class CharacterOwner(BaseModel):
+    id: int
+    name: str
+    href: str
+
+
+class Character(BaseModel):
+    id: int
+    name: str
+    birthDate: str | None = None
+    photo: str | None = None
+    description: str | None = None
+    isPrimary: bool
+    position: str | None = None
+    affiliations: list[str] = []
+    owner: CharacterOwner
+    wikiUrl: str | None = None
+    tags: list[Tag] = []
+    media: list[MediaItem] | None = None
+
+
+class NewsDetails(NewsItem):
+    content: str
+    coverImage: str | None = None
+    coverAlt: str | None = None
+    tags: list[str] = []
+
+
+class CatalogMetadata(BaseModel):
+    id: str
+    name: str
+
+
+class TierListCatalogCharacter(BaseModel):
+    id: str
+    name: str
+    game: str
+    region: CatalogMetadata
+    element: CatalogMetadata
+    gender: CatalogMetadata
+    rarity: int | None = None
+    release: int | None = None
+    image: str
+    availability: str = 'playable'
+    affiliations: list[CatalogMetadata] = []
+
+
+class TierListSummary(BaseModel):
+    id: int
+    title: str
+    owner: CharacterOwner
+    games: list[str]
+    rankedCount: int
+    totalCount: int
+    updatedAt: str
+    href: str
+
+
+class TierListEntry(BaseModel):
+    characterId: str
+    tier: str
+    position: int
+    character: TierListCatalogCharacter | None = None
+
+
+class TierList(TierListSummary):
+    entries: list[TierListEntry]
+    tierDescriptions: dict[str, str]
+
+
+class CalendarEvent(BaseModel):
+    id: str
+    kind: Literal['event', 'banner', 'stream', 'activity', 'player_birthday', 'character_birthday']
+    title: str
+    start: str
+    end: str
+    gameCode: str | None = None
+    gameName: str | None = None
+    description: str | None = None
+    href: str | None = None
+    playerSlug: str | None = None
+    characterSlug: str | None = None
+    image: str | None = None
+    cycleSummary: str | None = None
+    details: dict[str, Any] | None = None
+
+
+class LoreGame(BaseModel):
+    key: str
+    name: str
+    title: str
+    description: str
+    entryCount: int
+
+
+class LoreEntry(BaseModel):
+    game: str
+    date: str
+    title: str
+    text: str
+    source: int
+    sourceUrl: str
+
+
+class LorePage(BaseModel):
+    games: list[LoreGame]
+    selectedGame: str
+    selectedGameName: str
+    entries: list[LoreEntry]
+
+
+class CloudWord(BaseModel):
+    text: str
+    count: int
+    x: float
+    y: float
+    size: float
+    tone: int
+
+
+class GraphEdge(BaseModel):
+    source: str
+    target: str
+    count: int
+    score: float
+    strength: float
+
+
+class GraphRelated(BaseModel):
+    word: str
+    count: int
+    score: float
+
+
+class GraphNode(BaseModel):
+    word: str
+    count: int
+    x: float
+    y: float
+    radius: float
+    font_size: float
+    community: int
+    related: list[GraphRelated]
+
+
+class GraphCommunity(BaseModel):
+    id: int
+    label: str
+
+
+class InsightMap(BaseModel):
+    nodes: list[GraphNode]
+    edges: list[GraphEdge]
+    communities: list[GraphCommunity]
+
+
+class InsightsPeriod(BaseModel):
+    messages: int
+    words: int
+    authors: int
+    first_date: str | None = None
+    last_date: str | None = None
+    date_range: str
+    cloud: list[CloudWord]
+    map: InsightMap
+
+
+class InsightsPage(BaseModel):
+    source_name: str
+    years: list[str]
+    selected_period: str
+    insights: InsightsPeriod
+
+
+class CommandItem(BaseModel):
+    usage: str
+    description: str
+
+
+class CommandGroup(BaseModel):
+    name: str
+    description: str
+    admin: bool = False
+    commands: list[CommandItem]
+
+
+class PublicStats(BaseModel):
+    users: int
+    characters: int
+    tags: int
+    media: int
+
+
+class SearchResult(BaseModel):
+    kind: Literal['media', 'player', 'character', 'tag', 'news', 'tierlist']
+    id: str
+    title: str
+    subtitle: str | None = None
+    href: str
+
+
+class SearchResponse(BaseModel):
+    query: str
+    groups: dict[str, list[SearchResult]]

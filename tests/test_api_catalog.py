@@ -1,0 +1,162 @@
+import unittest
+from datetime import date
+
+from fastapi.testclient import TestClient
+
+from tests.postgres_support import TEST_POSTGRES_DSN, PostgresTestCase, queries
+
+
+@unittest.skipUnless(TEST_POSTGRES_DSN, 'Требуется TEST_POSTGRES_DSN')
+class PublicCatalogApiTests(PostgresTestCase):
+    def setUp(self):
+        super().setUp()
+        from web.app import create_app
+
+        self.client = TestClient(create_app())
+        self.user = queries.ensure_user(100, 'player')
+        queries.db(
+            "INSERT INTO games (code, name) VALUES ('genshin', 'Genshin Impact')"
+        ).close()
+        queries.toggle_user_game(self.user['id'], 'genshin')
+        queries.set_birthday(self.user['tg_id'], self.user['tag'], 5, 1, 2000)
+        self.character = queries.create_character_row(
+            self.user['id'], 'Hero', date(2000, 2, 3), 'photo-file', 'Character bio', True,
+        )
+        self.tag = queries.create_tag('Hero')
+        queries.log_tag_usage(
+            self.tag['id'], 10, self.user['tg_id'], 'photo', chat_id=200,
+            media_file_id='photo-file', media_file_unique_id='photo-unique', caption='Hero art',
+        )
+        self.tier_list = queries.db(
+            'INSERT INTO tier_list (user_id, title) VALUES (%s, %s) RETURNING *',
+            (self.user['id'], 'My tier list'),
+        ).one()
+        queries.db(
+            'INSERT INTO tier_list_game (tier_list_id, game_code) VALUES (%s, %s)',
+            (self.tier_list['id'], 'genshin'),
+        ).close()
+        from services.tierlist_catalog import list_tierlist_characters, reset_tierlist_catalog_cache
+
+        reset_tierlist_catalog_cache()
+        list_tierlist_characters()
+        queries.db(
+            "INSERT INTO tier_list_entry (tier_list_id, character_id, tier, position) VALUES (%s, 'barbara', 'S', 0)",
+            (self.tier_list['id'],),
+        ).close()
+
+    def tearDown(self):
+        self.client.close()
+
+    def test_characters_tierlists_and_full_news(self):
+        from database.news import create_news
+
+        news = create_news(100, 'Public news', 'Summary', 'Full text', True, tags=['community'])
+
+        characters = self.client.get('/api/v1/characters')
+        self.assertEqual(characters.status_code, 200)
+        self.assertEqual(characters.json()[0]['name'], 'Hero')
+        self.assertEqual(characters.json()[0]['owner']['name'], 'player')
+        detail = self.client.get(f'/api/v1/characters/{self.character["id"]}')
+        self.assertEqual(detail.status_code, 200)
+        self.assertEqual(detail.json()['tags'][0]['name'], 'Hero')
+        self.assertEqual(detail.json()['media'][0]['alt'], 'Hero art')
+        self.assertEqual(detail.json()['birthDate'], '2000-02-03')
+        self.assertEqual(self.client.get('/api/v1/characters/999999').status_code, 404)
+
+        tierlists = self.client.get('/api/v1/tierlists')
+        self.assertEqual(tierlists.status_code, 200)
+        self.assertEqual(tierlists.json()[0]['owner']['name'], 'player')
+        self.assertEqual(tierlists.json()[0]['rankedCount'], 1)
+        tierlist = self.client.get(f'/api/v1/tierlists/{self.tier_list["id"]}')
+        self.assertEqual(tierlist.status_code, 200)
+        self.assertEqual(tierlist.json()['entries'][0]['characterId'], 'barbara')
+        self.assertEqual(tierlist.json()['entries'][0]['character']['name'], 'Барбара')
+        self.assertEqual(self.client.get('/api/v1/tierlists/999999').status_code, 404)
+        catalog = self.client.get('/api/v1/tierlists/catalog?game=genshin')
+        self.assertEqual(catalog.status_code, 200)
+        self.assertTrue(any(item['id'] == 'barbara' for item in catalog.json()))
+
+        news_response = self.client.get(f'/api/v1/news/{news["id"]}')
+        self.assertEqual(news_response.status_code, 200)
+        self.assertEqual(news_response.json()['content'], 'Full text')
+        self.assertEqual(news_response.json()['tags'], ['community'])
+        self.assertEqual(self.client.get('/api/v1/news/999999').status_code, 404)
+
+    def test_calendar_static_content_stats_and_search(self):
+        from database.calendar import create_calendar_event
+
+        today = date.today()
+        create_calendar_event(
+            100, 'genshin', 'Community event', 'Description', 'event', today, today,
+        )
+        queries.db(
+            '''
+            INSERT INTO calendar_activity (game_code, code, name, description, schedule_rule)
+            VALUES ('genshin', 'abyss', 'Abyss', 'Monthly', 'month_16') RETURNING id
+            '''
+        ).close()
+        activity_id = queries.db(
+            "SELECT id FROM calendar_activity WHERE code = 'abyss'"
+        ).one()['id']
+        queries.db(
+            '''
+            INSERT INTO calendar_activity_cycle (activity_id, start_date, end_date, details)
+            VALUES (%s, %s, %s, '{"first_half":"First","second_half":"Second"}'::jsonb)
+            ''',
+            (activity_id, today, today),
+        ).close()
+
+        events = self.client.get(
+            f'/api/v1/calendar/events?date_from={today.isoformat()}&date_to={today.isoformat()}'
+        )
+        self.assertEqual(events.status_code, 200)
+        kinds = {item['kind'] for item in events.json()}
+        self.assertIn('event', kinds)
+        self.assertIn('activity', kinds)
+        birthdays = self.client.get(
+            '/api/v1/calendar/events?date_from=2000-01-01&date_to=2000-12-31'
+        )
+        self.assertEqual({item['kind'] for item in birthdays.json()}, {
+            'player_birthday', 'character_birthday',
+        })
+        self.assertEqual(self.client.get('/api/v1/calendar/events?type=unknown').status_code, 400)
+
+        self.assertTrue(self.client.get('/api/v1/tags').json()[0]['name'])
+        self.assertEqual(self.client.get('/api/v1/games').json(), [{
+            'code': 'genshin', 'name': 'Genshin Impact',
+        }])
+        lore = self.client.get('/api/v1/lore')
+        self.assertEqual(lore.status_code, 200)
+        self.assertGreater(len(lore.json()['entries']), 0)
+        self.assertGreater(lore.json()['games'][0]['entryCount'], 0)
+        insights = self.client.get('/api/v1/insights')
+        self.assertEqual(insights.status_code, 200)
+        self.assertIn('map', insights.json()['insights'])
+        self.assertGreater(len(self.client.get('/api/v1/commands').json()), 0)
+        stats = self.client.get('/api/v1/stats').json()
+        self.assertEqual(stats['users'], 1)
+        self.assertEqual(stats['characters'], 1)
+        self.assertEqual(stats['media'], 1)
+
+        search = self.client.get('/api/v1/search?q=Hero')
+        self.assertEqual(search.status_code, 200)
+        groups = search.json()['groups']
+        self.assertTrue(groups['media'])
+        self.assertTrue(groups['players'])
+        self.assertTrue(groups['characters'])
+        self.assertEqual(self.client.get('/api/v1/search?q=x').json()['groups']['media'], [])
+
+    def test_openapi_contains_catalog_without_admin_paths(self):
+        schema = self.client.get('/api/v1/openapi.json').json()
+        for path in (
+            '/api/v1/characters', '/api/v1/characters/{character_id}', '/api/v1/tierlists',
+            '/api/v1/tierlists/catalog', '/api/v1/tierlists/{tier_list_id}',
+            '/api/v1/calendar/events', '/api/v1/news/{news_id}', '/api/v1/tags',
+            '/api/v1/games', '/api/v1/lore', '/api/v1/insights', '/api/v1/commands',
+            '/api/v1/stats', '/api/v1/search',
+        ):
+            self.assertIn(path, schema['paths'])
+        self.assertTrue(all(path.startswith('/api/v1/') for path in schema['paths']))
+        self.assertFalse(any(name.startswith('Body_admin') for name in schema['components']['schemas']))
+        for name in ('Character', 'TierList', 'CalendarEvent', 'LorePage', 'InsightsPage', 'SearchResponse'):
+            self.assertIn(name, schema['components']['schemas'])
