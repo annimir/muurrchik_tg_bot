@@ -65,12 +65,18 @@ def search_active_tags(prefix):
 
 def _media_filter(
     tag_ids=None, kinds=None, public_only=True, date_from=None, date_to=None,
-    single_tag_only=False,
+    single_tag_only=False, author_tg_id=None, usage_id=None,
 ):
     where = ['(tu.media_file_id IS NOT NULL OR tu.media_url IS NOT NULL)']
     params = []
     if public_only:
         where.extend(["tu.is_public = TRUE", "t.status = 'ACTIVE'"])
+    if usage_id is not None:
+        where.append('tu.id = %s')
+        params.append(usage_id)
+    if author_tg_id is not None:
+        where.append('tu.author_tg_id = %s')
+        params.append(author_tg_id)
     if tag_ids:
         where.append('tu.tag_id = ANY(%s)')
         params.append(list(tag_ids))
@@ -101,9 +107,11 @@ def _media_filter(
 def list_media(
     tag_ids=None, kinds=None, sort=None, limit=24, offset=0,
     public_only=True, date_from=None, date_to=None, single_tag_only=False,
+    author_tg_id=None, usage_id=None,
 ):
     where, params = _media_filter(
         tag_ids, kinds, public_only, date_from, date_to, single_tag_only,
+        author_tg_id, usage_id,
     )
     sort_keys = [sort] if isinstance(sort, str) else list(sort or ['newest'])
     if not sort_keys:

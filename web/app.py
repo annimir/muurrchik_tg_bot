@@ -2,13 +2,14 @@ import mimetypes
 from pathlib import Path
 
 from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from web.rendering import templates
 from web.routes import (
-    account, admin, calendar, calendar_activity, news, news_admin, public, tierlist_catalog_admin,
-    tierlists, wishes,
+    account, admin, api_v1, calendar, calendar_activity, news, news_admin, public,
+    tierlist_catalog_admin, tierlists, wishes,
 )
 
 mimetypes.add_type('image/webp', '.webp')
@@ -22,7 +23,18 @@ def create_app():
         openapi_url=None,
     )
     app.add_middleware(GZipMiddleware, minimum_size=1000)
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=[
+            'https://next.murrlestia.ru',
+            'http://localhost:5173',
+            'http://127.0.0.1:5173',
+        ],
+        allow_methods=['GET'],
+        allow_headers=['Accept', 'Content-Type'],
+    )
     app.mount('/static', StaticFiles(directory=Path(__file__).resolve().parent / 'static'), name='static')
+    app.include_router(api_v1.router)
     app.include_router(public.router)
     app.include_router(admin.router)
     app.include_router(wishes.router)
