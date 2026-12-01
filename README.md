@@ -213,6 +213,10 @@ React измеряет их после загрузки. Ссылки на фа�
 Vite на порту 5173; методов кроме GET нет. Telegram ID, административные и приватные
 данные в ответы не включаются.
 
+OpenAPI-схема доступна на `/api/v1/openapi.json`; встроенные `/docs` и `/redoc`
+отключены. Swagger UI находится на `https://next.murrlestia.ru/api-docs.html` и закрыт
+Basic Auth тестового поддомена.
+
 Для входа используется Telegram Login Widget. В BotFather нужно настроить домен
 бота через `/setdomain`, а в конфигурации заполнить:
 
