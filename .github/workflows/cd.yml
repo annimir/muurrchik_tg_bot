@@ -67,7 +67,11 @@ jobs:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
           DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
           DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
         run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/known_hosts
           scp -P "$DEPLOY_PORT" deploy/compose.prod.yml "$DEPLOY_USER@$DEPLOY_HOST:/opt/paimon/compose.prod.yml.new"
           scp -P "$DEPLOY_PORT" deploy/deploy.sh "$DEPLOY_USER@$DEPLOY_HOST:/opt/paimon/deploy.sh.new"
           ssh -p "$DEPLOY_PORT" "$DEPLOY_USER@$DEPLOY_HOST" 'set -euo pipefail
