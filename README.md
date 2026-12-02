@@ -315,5 +315,7 @@ python -m unittest discover -s tests -v
 - В настройках ветки `master` на GitHub включите защиту через pull request и
   обязательные проверки **Unit and integration tests** и **Docker build**.
 
-Автоматического развёртывания на сервер нет: CD формирует версионированный
-образ, который можно безопасно забрать из GHCR и развернуть штатным способом.
+После публикации образа CD синхронизирует `deploy/compose.prod.yml` и
+`deploy/deploy.sh` с `/opt/paimon`, сохраняя резервные копии и проверяя Compose.
+Затем `/opt/paimon/deploy.sh` обновляет приложение с healthcheck и откатом образа
+при ошибке.

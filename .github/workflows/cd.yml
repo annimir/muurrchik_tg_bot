@@ -56,9 +56,30 @@ jobs:
     runs-on: ubuntu-latest
     environment: production
     steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.SOURCE_SHA }}
       - uses: webfactory/ssh-agent@v0.9.0
         with:
           ssh-private-key: ${{ secrets.DEPLOY_SSH_KEY }}
+      - name: Sync deployment configuration
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
+        run: |
+          scp -P "$DEPLOY_PORT" deploy/compose.prod.yml "$DEPLOY_USER@$DEPLOY_HOST:/opt/paimon/compose.prod.yml.new"
+          scp -P "$DEPLOY_PORT" deploy/deploy.sh "$DEPLOY_USER@$DEPLOY_HOST:/opt/paimon/deploy.sh.new"
+          ssh -p "$DEPLOY_PORT" "$DEPLOY_USER@$DEPLOY_HOST" 'set -euo pipefail
+            cd /opt/paimon
+            docker compose -f compose.prod.yml.new config --quiet
+            mkdir -p .deploy
+            timestamp=$(date -u +%Y%m%dT%H%M%SZ)
+            cp compose.prod.yml ".deploy/compose.prod.yml.$timestamp.bak"
+            cp deploy.sh ".deploy/deploy.sh.$timestamp.bak"
+            install -m 644 compose.prod.yml.new compose.prod.yml
+            install -m 755 deploy.sh.new deploy.sh
+            rm compose.prod.yml.new deploy.sh.new'
       - name: Deploy with healthchecks and rollback
         env:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
