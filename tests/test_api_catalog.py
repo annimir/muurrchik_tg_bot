@@ -1,5 +1,6 @@
 import unittest
 from datetime import date
+from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
@@ -146,12 +147,49 @@ class PublicCatalogApiTests(PostgresTestCase):
         self.assertTrue(groups['characters'])
         self.assertEqual(self.client.get('/api/v1/search?q=x').json()['groups']['media'], [])
 
+    def test_external_calendar_uses_only_fixed_sources(self):
+        with patch(
+            'web.routes.api_calendar_external.get_cached_json',
+            return_value={'events': [], 'banners': [], 'challenges': []},
+        ) as cached:
+            response = self.client.get('/api/v1/calendar/feeds/genshin')
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.json()['events'], [])
+            cached.assert_called_once_with(
+                'ennead:calendar:genshin',
+                'https://api.ennead.cc/mihoyo/genshin/calendar?lang=ru',
+                timeout=25,
+            )
+
+        with patch('web.routes.api_calendar_external.get_cached_json', return_value=[]):
+            self.assertEqual(self.client.get('/api/v1/calendar/news/starrail/notices').status_code, 200)
+            self.assertEqual(self.client.get('/api/v1/calendar/versions/sr').status_code, 200)
+            self.assertEqual(self.client.get('/api/v1/calendar/genshin-characters').status_code, 200)
+            self.assertEqual(self.client.get('/api/v1/calendar/zenless-catalog/avatars').status_code, 200)
+        self.assertEqual(self.client.get('/api/v1/calendar/feeds/unknown').status_code, 404)
+        self.assertEqual(self.client.get('/api/v1/calendar/news/genshin/unknown').status_code, 404)
+        self.assertEqual(self.client.get('/api/v1/calendar/versions/unknown').status_code, 404)
+        self.assertEqual(self.client.get('/api/v1/calendar/zenless-catalog/unknown').status_code, 404)
+
+    def test_external_calendar_reports_unavailable_source(self):
+        from services.external_api_cache import ExternalSourceUnavailable
+
+        with patch(
+            'web.routes.api_calendar_external.get_cached_json',
+            side_effect=ExternalSourceUnavailable,
+        ):
+            response = self.client.get('/api/v1/calendar/feeds/genshin')
+        self.assertEqual(response.status_code, 502)
+
     def test_openapi_contains_catalog_without_admin_paths(self):
         schema = self.client.get('/api/v1/openapi.json').json()
         for path in (
             '/api/v1/characters', '/api/v1/characters/{character_id}', '/api/v1/tierlists',
             '/api/v1/tierlists/catalog', '/api/v1/tierlists/{tier_list_id}',
-            '/api/v1/calendar/events', '/api/v1/news/{news_id}', '/api/v1/tags',
+            '/api/v1/calendar/events', '/api/v1/calendar/feeds/{game}',
+            '/api/v1/calendar/news/{game}/{category}', '/api/v1/calendar/versions/{code}',
+            '/api/v1/calendar/genshin-characters', '/api/v1/calendar/zenless-catalog/{name}',
+            '/api/v1/news/{news_id}', '/api/v1/tags',
             '/api/v1/games', '/api/v1/lore', '/api/v1/insights', '/api/v1/commands',
             '/api/v1/stats', '/api/v1/search',
         ):
