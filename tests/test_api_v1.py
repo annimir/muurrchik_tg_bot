@@ -142,8 +142,11 @@ class PublicApiTests(PostgresTestCase):
             '/api/v1/players', '/api/v1/players/{slug}',
             '/api/v1/characters', '/api/v1/characters/{character_id}',
             '/api/v1/tierlists', '/api/v1/tierlists/catalog', '/api/v1/tierlists/{tier_list_id}',
-            '/api/v1/calendar/events', '/api/v1/news/{news_id}', '/api/v1/tags',
-            '/api/v1/games', '/api/v1/lore', '/api/v1/insights', '/api/v1/commands',
+            '/api/v1/calendar/events', '/api/v1/calendar/feeds/{game}',
+            '/api/v1/calendar/news/{game}/{category}', '/api/v1/calendar/versions/{code}',
+            '/api/v1/calendar/genshin-characters', '/api/v1/calendar/zenless-catalog/{name}',
+            '/api/v1/news/{news_id}', '/api/v1/tags', '/api/v1/games', '/api/v1/lore',
+            '/api/v1/insights', '/api/v1/commands',
             '/api/v1/stats', '/api/v1/search',
         })
         self.assertEqual(

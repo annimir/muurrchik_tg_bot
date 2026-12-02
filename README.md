@@ -16,6 +16,7 @@
 - Python 3.12, [python-telegram-bot](https://github.com/python-telegram-bot/python-telegram-bot)
 - FastAPI, Jinja2 и Uvicorn — публичный сайт и административная панель
 - PostgreSQL (через `psycopg2`, без ORM — прямой SQL)
+- Redis — общий кэш внешних JSON API
 - Docker / docker-compose для развёртывания
 - `rapidfuzz` — нечёткое сравнение имён тегов
 ## Быстрый старт
@@ -62,7 +63,11 @@ admin:
 ```
 
 PostgreSQL доступен с хоста только через `127.0.0.1:5432`; из других машин по
-сети подключиться к нему нельзя.
+сети подключиться к нему нельзя. Redis работает только во внутренней Docker-сети,
+без опубликованного порта. В Compose включены AOF с `appendfsync everysec`, volume
+`redisdata`, лимит памяти 128 МБ и политика `allkeys-lru`. Web получает адрес через
+`REDIS_URL=redis://redis:6379/0`; deploy сначала запускает и проверяет Redis, затем
+обновляет приложение.
  
 ## Архитектура
  
@@ -82,7 +87,8 @@ PostgreSQL доступен с хоста только через `127.0.0.1:543
 - **`services/`** — переиспользуемая логика без прямого доступа к Telegram API:
   `tag_storage.py` (нечёткий поиск тегов), `admin.py` (`is_admin`),
   `games.py`, `request_broadcast.py` (рассылка заявок нескольким админам
-  и синхронизация копий уведомлений).
+  и синхронизация копий уведомлений), `external_api_cache.py` (общий Redis-кэш
+  внешних JSON с TTL, блокировкой параллельных обновлений и stale-ответами).
 - **`message/`** — вся текстовая логика вынесена из кода: `keys.py` (константы
   ключей), `loader.py` (`message(lang, key, section, *args)`),
   `translations/messages_{ru,en}.properties`.
@@ -208,7 +214,11 @@ python -m web.chat_insights result.json
 - `GET /api/v1/tierlists`, `/tierlists/{id}` и `/tierlists/catalog` — публичные
   тирлисты, раскладки и игровой каталог;
 - `GET /api/v1/calendar/events` — события сообщества, циклы активностей и дни
-  рождения; параметры `date_from`, `date_to`, `game`, `type`;
+  рождения из PostgreSQL; параметры `date_from`, `date_to`, `game`, `type`;
+- `GET /api/v1/calendar/feeds/{game}`, `/calendar/news/{game}/{category}`,
+  `/calendar/versions/{code}`, `/calendar/genshin-characters` и
+  `/calendar/zenless-catalog/{name}` — исходные данные игрового календаря из
+  фиксированных внешних API через Redis;
 - `GET /api/v1/tags` и `/games` — активные теги и игры;
 - `GET /api/v1/lore` и `/insights` — летопись, облако слов и карта чата;
 - `GET /api/v1/commands` — справочник команд бота;
@@ -221,6 +231,12 @@ React измеряет их после загрузки. Ссылки на фа�
 маршруты `/media`. CORS разрешён только для `https://next.murrlestia.ru` и локального
 Vite на порту 5173; методов кроме GET нет. Telegram ID, административные и приватные
 данные в ответы не включаются.
+
+Внешние JSON календаря кэшируются в Redis на 48 часов и считаются свежими 15 минут.
+Одинаковые обновления объединяются распределённой блокировкой. При сбое внешнего API
+возвращается последний успешный ответ, а при недоступном Redis выполняется прямой
+запрос без сохранения. Маршруты принимают только предопределённые идентификаторы
+источников и не позволяют передать произвольный URL.
 
 OpenAPI-схема доступна на `/api/v1/openapi.json`; встроенные `/docs` и `/redoc`
 отключены. Swagger UI находится на `https://next.murrlestia.ru/api-docs.html` и закрыт
@@ -278,11 +294,12 @@ Telegram скачиваются через сервер в постоянный 
 python -m unittest discover -s tests -v
 ```
 
-Без `TEST_POSTGRES_DSN` выполняются unit-тесты, а интеграционные пропускаются.
-Для полного набора укажите DSN отдельной тестовой PostgreSQL:
+Без `TEST_POSTGRES_DSN` и `TEST_REDIS_URL` выполняются unit-тесты, а интеграционные
+пропускаются. Для полного набора укажите отдельные тестовые PostgreSQL и Redis:
 
 ```bash
 export TEST_POSTGRES_DSN='host=localhost port=5432 dbname=test_bot user=test_user password=test_password'
+export TEST_REDIS_URL='redis://localhost:6379/15'
 python -m unittest discover -s tests -v
 ```
 
@@ -291,8 +308,8 @@ python -m unittest discover -s tests -v
 
 ### CI/CD
 
-- `.github/workflows/ci.yml` запускает все тесты на PostgreSQL и Docker-сборку
-  для pull request и push в `master`/`main`.
+- `.github/workflows/ci.yml` запускает все тесты на PostgreSQL и Redis, а также
+  Docker-сборку для pull request и push в `master`/`main`.
 - `.github/workflows/cd.yml` после успешного CI публикует образ в GHCR с тегами
   `latest` и `sha-<commit>`; ручной запуск доступен через **Run workflow**.
 - В настройках ветки `master` на GitHub включите защиту через pull request и

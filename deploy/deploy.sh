@@ -45,7 +45,7 @@ bot_started() {
 }
 
 deployment_healthy() {
-    wait_for_healthy web && wait_for_healthy bot && bot_started
+    wait_for_healthy redis && wait_for_healthy web && wait_for_healthy bot && bot_started
 }
 
 rollback() {
@@ -71,6 +71,11 @@ sudo /opt/paimon/backup.sh
 
 if [ "${PAIMON_DEPLOY_SKIP_PULL:-0}" != 1 ]; then
     docker pull "$new_reference"
+fi
+
+if ! compose up -d --no-deps redis || ! wait_for_healthy redis; then
+    echo "Redis failed to start" >&2
+    exit 1
 fi
 
 started_at=$(date -u '+%Y-%m-%dT%H:%M:%SZ')

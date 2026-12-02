@@ -15,6 +15,22 @@ services:
         max-size: "20m"
         max-file: "5"
 
+  redis:
+    image: redis:8.2-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--appendfsync", "everysec", "--maxmemory", "128mb", "--maxmemory-policy", "allkeys-lru"]
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    logging:
+      options:
+        max-size: "20m"
+        max-file: "5"
+
   bot:
     image: ${IMAGE_REFERENCE:-ghcr.io/annimir/muurrchik_tg_bot:latest}
     restart: unless-stopped
@@ -46,9 +62,12 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      redis:
+        condition: service_healthy
     environment:
       APP_ENV: prod
       TZ: Europe/Moscow
+      REDIS_URL: redis://redis:6379/0
     ports:
       - "127.0.0.1:8000:8000"
     volumes:
@@ -67,6 +86,7 @@ services:
 
 volumes:
   pgdata:
+  redisdata:
   media_data:
     external: true
     name: paimon_media_data
