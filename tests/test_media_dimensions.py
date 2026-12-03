@@ -1,16 +1,18 @@
+import sys
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
 from tempfile import TemporaryDirectory
+from unittest.mock import AsyncMock, patch
 
 import av
 from PIL import Image
 
 from tests.postgres_support import TEST_POSTGRES_DSN, PostgresTestCase, queries
-from web.media_dimensions import backfill_media_dimensions, read_media_dimensions
+from web.media_dimensions import backfill_media_dimensions, main, read_media_dimensions
 
 
-class MediaDimensionsTests(unittest.TestCase):
+class MediaDimensionsTests(unittest.IsolatedAsyncioTestCase):
     def test_reads_photo_and_video_dimensions(self):
         with TemporaryDirectory() as directory:
             photo = Path(directory) / 'photo.png'
@@ -23,6 +25,16 @@ class MediaDimensionsTests(unittest.TestCase):
                 container.mux(stream.encode(av.VideoFrame(64, 48, 'yuv420p')))
                 container.mux(stream.encode())
             self.assertEqual(read_media_dimensions(video), (64, 48))
+
+    async def test_main_stops_after_failed_batch(self):
+        with (
+            patch('web.media_dimensions.backfill_media_dimensions', new=AsyncMock(
+                return_value={'processed': 1, 'updated': 0, 'failed': 1},
+            )) as backfill,
+            patch.object(sys, 'argv', ['media_dimensions', '--batch-size', '1']),
+        ):
+            await main()
+        self.assertEqual(backfill.await_count, 1)
 
 
 @unittest.skipUnless(TEST_POSTGRES_DSN, 'Требуется TEST_POSTGRES_DSN')

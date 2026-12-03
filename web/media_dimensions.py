@@ -42,7 +42,7 @@ async def backfill_media_dimensions(batch_size=50, store=None):
                 response = await store.get_response(file_id, f'dimensions-{row["id"]}')
                 dimensions_by_file[file_id] = read_media_dimensions(Path(response.path))
             except Exception as exc:
-                logger.warning('Не удалось определить размеры медиа %s: %s', row['id'], exc)
+                logger.warning('Не удалось определить размеры медиа %s: %s', row['id'], type(exc).__name__)
                 dimensions_by_file[file_id] = None
         dimensions = dimensions_by_file[file_id]
         if dimensions is None:
@@ -64,10 +64,11 @@ async def main():
     while True:
         result = await backfill_media_dimensions(args.batch_size)
         logger.info('Размеры медиа: %(processed)s обработано, %(updated)s обновлено, %(failed)s ошибок', result)
-        if not result['processed']:
+        if not result['processed'] or result['failed']:
             break
 
 
 if __name__ == '__main__':
     logging.basicConfig(level=logging.INFO)
+    logging.getLogger('httpx').setLevel(logging.WARNING)
     asyncio.run(main())
