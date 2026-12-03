@@ -1,0 +1,76 @@
+[
+  {
+    "id": "fanet",
+    "name": "Фанет",
+    "game": "genshin",
+    "region": {"id": "unknown", "name": "Неизвестно"},
+    "element": {"id": "unknown", "name": "Неизвестно"},
+    "gender": {"id": "unknown", "name": "Неизвестно"},
+    "rarity": null,
+    "release": null,
+    "image": "/static/tierlists/character-placeholder.png",
+    "availability": "npc"
+  },
+  {
+    "id": "gui-zhong",
+    "name": "Гуй Чжун",
+    "game": "genshin",
+    "region": {"id": "unknown", "name": "Неизвестно"},
+    "element": {"id": "unknown", "name": "Неизвестно"},
+    "gender": {"id": "female", "name": "Женский"},
+    "rarity": null,
+    "release": null,
+    "image": "/static/tierlists/character-placeholder.png",
+    "availability": "npc"
+  },
+  {
+    "id": "kiana-kaslana",
+    "name": "Киана Каслана",
+    "game": "hi3",
+    "region": {"id": "unknown", "name": "Неизвестно"},
+    "element": {"id": "unknown", "name": "Неизвестно"},
+    "gender": {"id": "female", "name": "Женский"},
+    "rarity": null,
+    "release": null,
+    "image": "/static/tierlists/character-placeholder.png",
+    "availability": "playable"
+  },
+  {
+    "id": "senti",
+    "name": "Сенти",
+    "game": "hi3",
+    "region": {"id": "unknown", "name": "Неизвестно"},
+    "element": {"id": "unknown", "name": "Неизвестно"},
+    "gender": {"id": "female", "name": "Женский"},
+    "rarity": null,
+    "release": null,
+    "image": "/static/tierlists/character-placeholder.png",
+    "availability": "playable"
+  },
+  {
+    "id": "sherstyaka",
+    "name": "Шерстяка",
+    "game": "hsr",
+    "region": {"id": "unknown", "name": "Неизвестно"},
+    "element": {"id": "unknown", "name": "Неизвестно"},
+    "gender": {"id": "unknown", "name": "Неизвестно"},
+    "rarity": null,
+    "release": null,
+    "image": "/static/tierlists/character-placeholder.png",
+    "availability": "npc"
+  },
+  {
+    "id": "community-sebastian",
+    "name": "Себастьян",
+    "game": "community",
+    "kind": "community",
+    "image": "/static/tierlists/character-placeholder.png"
+  },
+  {
+    "id": "community-sensoma-tomura",
+    "name": "Сэнсома Томура",
+    "game": "community",
+    "kind": "community",
+    "image": "/static/tierlists/character-placeholder.png"
+  }
+]

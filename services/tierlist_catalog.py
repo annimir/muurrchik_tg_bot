@@ -10,7 +10,9 @@ CATALOG_PATHS = (
     CONTENT_PATH / 'tierlist_characters.json',
     CONTENT_PATH / 'characters_hsr.json',
     CONTENT_PATH / 'characters_zzz.json',
+    CONTENT_PATH / 'character_curated.json',
 )
+CURATED_PATH = CONTENT_PATH / 'character_curated.json'
 BIRTHDAYS_PATH = CONTENT_PATH / 'character_birthdays.json'
 TIER_CODES = ('S', 'A', 'B', 'C', 'D', 'UNRANKED')
 RANKED_TIER_CODES = TIER_CODES[:-1]
@@ -37,6 +39,12 @@ def _characters():
         with path.open(encoding='utf-8') as file:
             characters.extend(json.load(file))
     return tuple(characters)
+
+
+@lru_cache(maxsize=1)
+def _curated_characters():
+    with CURATED_PATH.open(encoding='utf-8') as file:
+        return tuple(json.load(file))
 
 
 @lru_cache(maxsize=1)
@@ -77,6 +85,24 @@ def _sync_bundled_characters():
                     WHERE id = %s
                     ''',
                     (birthday['month'], birthday['day'], character_id),
+                ).close()
+            for character in _curated_characters():
+                if character.get('kind') == 'community':
+                    tx(
+                        '''
+                        INSERT INTO character_catalog (id, game_code, name, image, kind, data, position)
+                        SELECT %s, NULL, %s, %s, 'community', %s::jsonb,
+                            COALESCE(MAX(position), -1) + 1 FROM character_catalog
+                        ON CONFLICT (id) DO NOTHING
+                        ''',
+                        (
+                            character['id'], character['name'], character['image'],
+                            json.dumps(character, ensure_ascii=False),
+                        ),
+                    ).close()
+                tx(
+                    'UPDATE character SET catalog_id = %s WHERE lower(name) = lower(%s) AND catalog_id IS NULL',
+                    (character['id'], character['name']),
                 ).close()
         _synchronized = True
 

@@ -76,7 +76,7 @@ class TierListCatalogTests(PostgresTestCase):
             'noy', 'alice', 'dainsleif', 'pantalone', 'pierro', 'dottore',
             'barbeloth', 'rhinedottir', 'naberius', 'ronova', 'astaroth',
             'asmoday', 'capitano', 'pulcinella', 'signora', 'aria', 'canon',
-            'sonnet', 'rerir',
+            'sonnet', 'rerir', 'fanet', 'gui-zhong',
         }
         self.assertEqual(
             {character['id'] for character in characters.values()
