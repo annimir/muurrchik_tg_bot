@@ -39,6 +39,8 @@ def _media_item(row):
         'kind': kind,
         'image': file_url or _site_url('/static/api-media-link.svg'),
         'alt': media_caption(row['caption']) or f'Материал: {row["tag_name"]}',
+        'width': row['media_width'],
+        'height': row['media_height'],
         'author': author,
         'tags': [tag['name'] for tag in row['tag_items']],
         'publishedAt': row['used_at'].date().isoformat(),

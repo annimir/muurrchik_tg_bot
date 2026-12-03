@@ -14,6 +14,8 @@ class MediaItem(BaseModel):
     kind: Literal['photo', 'video', 'link']
     image: str
     alt: str
+    width: int | None = None
+    height: int | None = None
     author: MediaAuthor | None = None
     tags: list[str]
     publishedAt: str

@@ -30,7 +30,7 @@ class PublicApiTests(PostgresTestCase):
         queries.log_tag_usage(
             self.tag['id'], 10, self.user['tg_id'], 'photo', chat_id=200,
             media_file_id='photo-file', media_file_unique_id='photo-unique',
-            caption='Forest photo #adventure',
+            caption='Forest photo #adventure', media_width=1200, media_height=800,
         )
         queries.log_tag_usage(
             self.tag['id'], 11, self.user['tg_id'], 'video_link', chat_id=200,
@@ -55,7 +55,7 @@ class PublicApiTests(PostgresTestCase):
         self.assertEqual(item['alt'], 'Forest photo')
         self.assertEqual(item['author']['href'], f'/users/{self.user["id"]}')
         self.assertEqual(item['tags'], ['adventure'])
-        self.assertNotIn('width', item)
+        self.assertEqual((item['width'], item['height']), (1200, 800))
         self.assertNotIn('tg_id', item)
 
         detail = self.client.get(f'/api/v1/media/{item["id"]}')
@@ -137,7 +137,7 @@ class PublicApiTests(PostgresTestCase):
         self.assertEqual(response.headers['access-control-allow-origin'], 'https://next.murrlestia.ru')
         schema = response.json()
         self.assertEqual(schema['info']['title'], 'P.A.I.M.O.N. — архив сообщества')
-        self.assertEqual(schema['info']['version'], '0.4.1')
+        self.assertEqual(schema['info']['version'], '0.4.2')
         self.assertEqual(set(schema['paths']), {
             '/api/v1/media', '/api/v1/media/{usage_id}', '/api/v1/news',
             '/api/v1/players', '/api/v1/players/{slug}',
