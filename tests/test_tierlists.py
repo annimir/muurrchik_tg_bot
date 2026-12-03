@@ -134,11 +134,14 @@ class TierListWebIntegrationTests(PostgresTestCase):
     def login(self):
         self.client.cookies.set(self.cookie_name, self.cookie)
 
-    def create_list(self, title='Мои любимчики'):
+    def create_list(self, title='Мои любимчики', author_note=''):
         self.login()
         response = self.client.post(
             '/tierlists',
-            data={'title': title, 'games': 'genshin', 'csrf_token': self.csrf},
+            data={
+                'title': title, 'games': 'genshin', 'author_note': author_note,
+                'csrf_token': self.csrf,
+            },
             follow_redirects=False,
         )
         self.assertEqual(response.status_code, 303, response.text)
@@ -162,8 +165,9 @@ class TierListWebIntegrationTests(PostgresTestCase):
         new_page = self.client.get('/tierlists/new')
         self.assertEqual(new_page.status_code, 200)
         self.assertIn('value="genshin" checked', new_page.text)
+        self.assertIn('name="author_note"', new_page.text)
 
-        tier_list_id = self.create_list()
+        tier_list_id = self.create_list(author_note='Черновая записка')
         second_id = self.create_list('Сила в мете')
         tier_list = get_tier_list(tier_list_id, self.user['id'])
         self.assertEqual(len(tier_list['entries']), len(list_tierlist_characters(['genshin'])))
@@ -171,6 +175,8 @@ class TierListWebIntegrationTests(PostgresTestCase):
 
         editor = self.client.get(f'/tierlists/{tier_list_id}/edit')
         self.assertEqual(editor.status_code, 200)
+        self.assertIn('name="author_note"', editor.text)
+        self.assertIn('Черновая записка', editor.text)
         self.assertIn('data-filter="region"', editor.text)
         self.assertIn('data-filter="element"', editor.text)
         self.assertIn('data-filter="gender"', editor.text)
@@ -195,6 +201,7 @@ class TierListWebIntegrationTests(PostgresTestCase):
                 'tier_descriptions': json.dumps({
                     'S': 'Лучшие из лучших', 'A': 'Очень сильные',
                 }),
+                'author_note': 'Оцениваю личные впечатления.\r\nЭто не рейтинг меты.',
                 'version': 1, 'csrf_token': self.csrf,
             },
         )
@@ -210,6 +217,9 @@ class TierListWebIntegrationTests(PostgresTestCase):
         self.assertEqual(
             updated['tier_descriptions'],
             {'S': 'Лучшие из лучших', 'A': 'Очень сильные'},
+        )
+        self.assertEqual(
+            updated['author_note'], 'Оцениваю личные впечатления.\nЭто не рейтинг меты.',
         )
 
         stale = self.client.post(
@@ -257,6 +267,8 @@ class TierListWebIntegrationTests(PostgresTestCase):
         self.assertIn('Райдэн', public.text)
         self.assertIn('data-tier-description-text>Лучшие из лучших</p>', public.text)
         self.assertIn('data-tier-description-text>Очень сильные</p>', public.text)
+        self.assertIn('Пояснительная записка автора', public.text)
+        self.assertIn('Оцениваю личные впечатления.\nЭто не рейтинг меты.', public.text)
         self.assertIn('data-tierlist-filters', public.text)
         self.assertIn('Карточки во всех тирах', public.text)
         self.assertIn('data-filter="region"', public.text)
@@ -289,7 +301,9 @@ class TierListWebIntegrationTests(PostgresTestCase):
         self.assertEqual(deleted.status_code, 303)
         self.client.cookies.clear()
         self.assertEqual(self.client.get(f'/tierlists/{tier_list_id}').status_code, 404)
-        self.assertEqual(self.client.get(f'/tierlists/{second_id}').status_code, 200)
+        second_public = self.client.get(f'/tierlists/{second_id}')
+        self.assertEqual(second_public.status_code, 200)
+        self.assertNotIn('Пояснительная записка автора', second_public.text)
 
     def test_legacy_list_is_completed_with_new_unranked_characters(self):
         from database.tierlists import get_tier_list
@@ -449,6 +463,18 @@ class TierListWebIntegrationTests(PostgresTestCase):
         )
         self.assertEqual(response.status_code, 400)
         self.assertIn('не более 300 символов', response.json()['detail'])
+
+        response = self.client.post(
+            f'/tierlists/{tier_list_id}',
+            data={
+                'title': 'Длинная записка', 'games': 'genshin',
+                'entries': json.dumps(self.ordered_entries(current)),
+                'author_note': 'x' * 2001,
+                'version': current['lock_version'], 'csrf_token': self.csrf,
+            },
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('не более 2000 символов', response.json()['detail'])
 
     async def test_telegram_announcement_payload_and_delivery_marker(self):
         from database.tierlists import create_tier_list, get_tier_list

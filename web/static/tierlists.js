@@ -223,6 +223,7 @@ if (tierlistForm) {
     tierlistForm.querySelectorAll('input[name="title"], input[name="games"]').forEach((input) => {
         input.addEventListener('change', markDirty);
     });
+    tierlistForm.querySelector('textarea[name="author_note"]')?.addEventListener('input', markDirty);
     tierlistForm.querySelectorAll('[data-tier-description]').forEach((input) => {
         input.addEventListener('input', markDirty);
     });

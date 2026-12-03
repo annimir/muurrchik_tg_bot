@@ -270,6 +270,7 @@ CREATE TABLE IF NOT EXISTS tier_list (
     id           SERIAL PRIMARY KEY,
     user_id      INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     title        VARCHAR(100) NOT NULL CHECK (length(btrim(title)) > 0),
+    author_note  VARCHAR(2000) CHECK (author_note IS NULL OR length(btrim(author_note)) > 0),
     lock_version INTEGER NOT NULL DEFAULT 1,
     created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at   TIMESTAMPTZ NOT NULL DEFAULT now()
@@ -300,6 +301,7 @@ CREATE TABLE IF NOT EXISTS tier_list_tier_description (
     PRIMARY KEY (tier_list_id, tier)
 );
 
+ALTER TABLE tier_list ADD COLUMN IF NOT EXISTS author_note VARCHAR(2000) CHECK (author_note IS NULL OR length(btrim(author_note)) > 0);
 ALTER TABLE tier_list ADD COLUMN IF NOT EXISTS first_saved_at TIMESTAMPTZ;
 ALTER TABLE tier_list ADD COLUMN IF NOT EXISTS announcement_sent_at TIMESTAMPTZ;
 

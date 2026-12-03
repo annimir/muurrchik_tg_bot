@@ -232,7 +232,7 @@ JSONB-метаданные. Карточка `character` ссылается на
   отдельные ссылки на карточки ролей,
   теги и связанные материалы;
 - `GET /api/v1/tierlists`, `/tierlists/{id}` и `/tierlists/catalog` — публичные
-  тирлисты с превью, раскладки и игровой каталог;
+  тирлисты с превью, необязательной `authorNote`, раскладками и игровым каталогом;
 - `GET /api/v1/calendar/events` — события сообщества, циклы активностей и дни
   рождения из PostgreSQL; параметры `date_from`, `date_to`, `game`, `type`;
 - `GET /api/v1/calendar/feeds/{game}`, `/calendar/news/{game}/{category}`,

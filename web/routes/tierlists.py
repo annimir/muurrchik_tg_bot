@@ -204,12 +204,13 @@ async def tierlist_new(request: Request, session=Depends(_require_tierlist_user)
 async def tierlist_create(
     title: str = Form(...),
     games: list[str] = Form(default=[]),
+    author_note: str = Form(default=''),
     session=Depends(_require_tierlist_user),
     _=Depends(csrf_protect),
 ):
     user = _session_user(session)
     try:
-        tier_list = create_tier_list(user['id'], title, games)
+        tier_list = create_tier_list(user['id'], title, games, author_note)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     return RedirectResponse(f'/tierlists/{tier_list["id"]}/edit', status_code=303)
@@ -237,6 +238,7 @@ async def tierlist_update(
     games: list[str] = Form(default=[]),
     entries: str = Form(...),
     tier_descriptions: str = Form(default='{}'),
+    author_note: str = Form(default=''),
     version: int = Form(...),
     session=Depends(_require_tierlist_user),
     _=Depends(csrf_protect),
@@ -258,7 +260,7 @@ async def tierlist_update(
             raise ValueError('Некорректная раскладка')
         tier_list = update_tier_list(
             user['id'], tier_list_id, title, games, parsed_entries, version,
-            parsed_descriptions,
+            parsed_descriptions, author_note,
         )
     except json.JSONDecodeError as exc:
         raise HTTPException(status_code=400, detail='Некорректная раскладка') from exc

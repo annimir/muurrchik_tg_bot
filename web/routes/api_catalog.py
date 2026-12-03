@@ -79,6 +79,7 @@ def _tierlist_summary(row):
     return {
         'id': row['id'],
         'title': row['title'],
+        'authorNote': row.get('author_note'),
         'owner': {
             'id': owner_id,
             'name': row['owner_tag'] or f'Игрок #{owner_id}',

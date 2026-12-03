@@ -29,8 +29,11 @@ class PublicCatalogApiTests(PostgresTestCase):
             media_file_id='photo-file', media_file_unique_id='photo-unique', caption='Hero art',
         )
         self.tier_list = queries.db(
-            'INSERT INTO tier_list (user_id, title) VALUES (%s, %s) RETURNING *',
-            (self.user['id'], 'My tier list'),
+            '''
+            INSERT INTO tier_list (user_id, title, author_note)
+            VALUES (%s, %s, %s) RETURNING *
+            ''',
+            (self.user['id'], 'My tier list', 'Subjective impressions\nNot a meta ranking'),
         ).one()
         queries.db(
             'INSERT INTO tier_list_game (tier_list_id, game_code) VALUES (%s, %s)',
@@ -67,11 +70,13 @@ class PublicCatalogApiTests(PostgresTestCase):
         tierlists = self.client.get('/api/v1/tierlists')
         self.assertEqual(tierlists.status_code, 200)
         self.assertEqual(tierlists.json()[0]['owner']['name'], 'player')
+        self.assertEqual(tierlists.json()[0]['authorNote'], 'Subjective impressions\nNot a meta ranking')
         self.assertEqual(tierlists.json()[0]['rankedCount'], 1)
         self.assertEqual(tierlists.json()[0]['previewRows'][0]['tier'], 'S')
         self.assertEqual(tierlists.json()[0]['previewRows'][0]['characters'][0]['id'], 'barbara')
         tierlist = self.client.get(f'/api/v1/tierlists/{self.tier_list["id"]}')
         self.assertEqual(tierlist.status_code, 200)
+        self.assertEqual(tierlist.json()['authorNote'], 'Subjective impressions\nNot a meta ranking')
         self.assertEqual(tierlist.json()['entries'][0]['characterId'], 'barbara')
         self.assertEqual(tierlist.json()['entries'][0]['character']['name'], 'Барбара')
         self.assertEqual(self.client.get('/api/v1/tierlists/999999').status_code, 404)

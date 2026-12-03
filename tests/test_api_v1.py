@@ -139,7 +139,7 @@ class PublicApiTests(PostgresTestCase):
         self.assertEqual(response.headers['access-control-allow-origin'], 'https://next.murrlestia.ru')
         schema = response.json()
         self.assertEqual(schema['info']['title'], 'P.A.I.M.O.N. — архив сообщества')
-        self.assertEqual(schema['info']['version'], '0.5.0')
+        self.assertEqual(schema['info']['version'], '0.5.1')
         self.assertEqual(set(schema['paths']), {
             '/api/v1/media', '/api/v1/media/{usage_id}', '/api/v1/news',
             '/api/v1/players', '/api/v1/players/{slug}',
@@ -162,5 +162,8 @@ class PublicApiTests(PostgresTestCase):
             'PlayerProfile', 'PlayerSummary', 'PlayerTierlist', 'HTTPValidationError', 'ValidationError',
         } <= set(schema['components']['schemas']))
         self.assertFalse(any(name.startswith('Body_admin') for name in schema['components']['schemas']))
+        self.assertIn(
+            'authorNote', schema['components']['schemas']['TierListSummary']['properties'],
+        )
         self.assertEqual(self.client.get('/docs').status_code, 404)
         self.assertEqual(self.client.get('/api/v1/docs').status_code, 404)
