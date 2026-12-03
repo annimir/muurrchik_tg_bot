@@ -14,7 +14,8 @@ class CharacterCatalogTests(PostgresTestCase):
 
         queries.db(
             "INSERT INTO games (code, name) VALUES "
-            "('genshin', 'Genshin Impact'), ('hsr', 'Honkai: Star Rail'), ('zzz', 'Zenless Zone Zero')"
+            "('genshin', 'Genshin Impact'), ('hsr', 'Honkai: Star Rail'), ('zzz', 'Zenless Zone Zero'), "
+            "('hi3', 'Honkai Impact 3rd')"
         ).close()
         self.user = queries.ensure_user(100, 'player')
         self.other_user = queries.ensure_user(200, 'other')
@@ -95,6 +96,29 @@ class CharacterCatalogTests(PostgresTestCase):
             '&type=character_birthday&game=hsr'
         )
         self.assertFalse(any(item['characterSlug'] == 'wriothesley' for item in hsr.json()))
+
+    def test_curated_game_and_community_links(self):
+        from services.character_catalog import get_catalog_character, list_unlinked_player_characters
+        from services.tierlist_catalog import get_tierlist_character
+
+        expected = {
+            'Фанет': ('fanet', 'genshin', 'npc'),
+            'Гуй Чжун': ('gui-zhong', 'genshin', 'npc'),
+            'Киана Каслана': ('kiana-kaslana', 'hi3', 'playable'),
+            'Сенти': ('senti', 'hi3', 'playable'),
+            'Шерстяка': ('sherstyaka', 'hsr', 'npc'),
+        }
+        for name, (catalog_id, game, availability) in expected.items():
+            character = queries.create_character_row(self.user['id'], name, None, None, None, False)
+            self.assertEqual(character['catalog_id'], catalog_id)
+            self.assertEqual(get_catalog_character(catalog_id)['game_code'], game)
+            self.assertEqual(get_tierlist_character(catalog_id)['availability'], availability)
+
+        for name, catalog_id in [('Себастьян', 'community-sebastian'), ('Сэнсома Томура', 'community-sensoma-tomura')]:
+            character = queries.create_character_row(self.user['id'], name, None, None, None, False)
+            self.assertEqual(character['catalog_id'], catalog_id)
+            self.assertEqual(get_catalog_character(catalog_id)['kind'], 'community')
+        self.assertEqual(list_unlinked_player_characters(), [])
 
     def test_custom_role_is_community_and_not_a_tierlist_character(self):
         from services.tierlist_catalog import list_tierlist_characters

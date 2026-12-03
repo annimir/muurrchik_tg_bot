@@ -98,6 +98,12 @@ def resolve_catalog_for_character(name):
     ).all()
     if len(exact) == 1:
         return exact[0]['id']
+    community = db(
+        "SELECT id FROM character_catalog WHERE is_active AND kind = 'community' AND lower(name) = lower(%s)",
+        (name,),
+    ).all()
+    if community:
+        return community[0]['id']
 
     character_id = 'community-' + hashlib.sha256(name.casefold().encode()).hexdigest()[:12]
     data = {'id': character_id, 'name': name, 'game': 'community'}
