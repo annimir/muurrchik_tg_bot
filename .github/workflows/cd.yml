@@ -80,8 +80,8 @@ jobs:
             mkdir -p /opt/paimon/.deploy
             cp /opt/paimon/compose.prod.yml "/opt/paimon/.deploy/compose.prod.yml.$timestamp.bak"
             cp /opt/paimon/deploy.sh "/opt/paimon/.deploy/deploy.sh.$timestamp.bak"
-            install -m 644 /tmp/paimon-compose.prod.yml.new /opt/paimon/compose.prod.yml
-            install -m 755 /tmp/paimon-deploy.sh.new /opt/paimon/deploy.sh
+            cp /tmp/paimon-compose.prod.yml.new /opt/paimon/compose.prod.yml
+            cp /tmp/paimon-deploy.sh.new /opt/paimon/deploy.sh
             rm /tmp/paimon-compose.prod.yml.new /tmp/paimon-deploy.sh.new'
       - name: Deploy with healthchecks and rollback
         env:
