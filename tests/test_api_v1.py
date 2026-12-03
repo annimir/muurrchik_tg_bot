@@ -111,7 +111,7 @@ class PublicApiTests(PostgresTestCase):
         self.assertEqual(profile['tierlists'], [{
             'title': 'My tier list',
             'game': 'Genshin Impact',
-            'href': f'http://testserver/tierlists/{tier_list["id"]}',
+            'href': f'/tierlists/{tier_list["id"]}',
         }])
         self.assertEqual(profile['news'], [{
             'id': str(news['id']),
@@ -127,7 +127,9 @@ class PublicApiTests(PostgresTestCase):
         self.assertEqual(news_response.json(), profile['news'])
         self.assertEqual(self.client.get('/api/v1/players/not-a-player').status_code, 404)
         self.assertEqual(self.client.get('/api/v1/players/999999').status_code, 404)
-        self.assertEqual(self.client.get('/static/api-media-link.svg').status_code, 200)
+        static = self.client.get('/static/api-media-link.svg')
+        self.assertEqual(static.status_code, 200)
+        self.assertIn('origin', static.headers['vary'].lower())
 
     def test_openapi_schema_contains_routes_and_response_models(self):
         response = self.client.get(
@@ -137,7 +139,7 @@ class PublicApiTests(PostgresTestCase):
         self.assertEqual(response.headers['access-control-allow-origin'], 'https://next.murrlestia.ru')
         schema = response.json()
         self.assertEqual(schema['info']['title'], 'P.A.I.M.O.N. — архив сообщества')
-        self.assertEqual(schema['info']['version'], '0.4.2')
+        self.assertEqual(schema['info']['version'], '0.5.0')
         self.assertEqual(set(schema['paths']), {
             '/api/v1/media', '/api/v1/media/{usage_id}', '/api/v1/news',
             '/api/v1/players', '/api/v1/players/{slug}',

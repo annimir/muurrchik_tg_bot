@@ -8,7 +8,7 @@ from database.calendar import (
 )
 from database.calendar_activity import list_activity_cycles
 from database.news import get_public_news, list_public_news
-from database.tierlists import get_tier_list, list_public_tier_lists
+from database.tierlists import attach_tier_list_previews, get_tier_list, list_public_tier_lists
 from services.character_catalog import get_catalog_character
 from services.tierlist_catalog import get_tierlist_character, list_tierlist_characters
 from web.api_models import (
@@ -91,7 +91,11 @@ def _tierlist_summary(row):
         ),
         'totalCount': row['total_count'] if 'total_count' in row else len(row['entries']),
         'updatedAt': row['updated_at'].isoformat(),
-        'href': _site_url(f'/tierlists/{row["id"]}'),
+        'href': f'/tierlists/{row["id"]}',
+        'previewRows': [{
+            'tier': preview['code'],
+            'characters': [_catalog_character(character) for character in preview['characters']],
+        } for preview in row.get('preview_rows', [])],
     }
 
 
@@ -143,7 +147,8 @@ def _birthday_event(row, occurrence, kind):
         'gameName': None if player else row['game_name'],
         'href': (
             f'/users/{row["id"]}' if player
-            else f'/characters/{owner["characterId"]}' if owner else '/characters'
+            else f'/characters/{row["id"]}' if row['game_code']
+            else f'/character-cards/{owner["characterId"]}' if owner else '/characters'
         ),
         'playerSlug': str(row['id']) if player else None,
         'characterSlug': None if player else str(row['id']),
@@ -170,6 +175,10 @@ def api_canonical_character(character_id: str):
         'id': player['owner_id'],
         'name': player['owner_tag'] or f'Игрок #{player["owner_id"]}',
         'href': f'/users/{player["owner_id"]}',
+        'characterId': player['id'],
+        'characterHref': f'/character-cards/{player["id"]}',
+        'roleName': player['name'],
+        'isPrimary': player['is_primary'],
     } for player in list_characters(limit=10000) if player['catalog_id'] == character_id]
     from database.queries import db
 
@@ -184,7 +193,15 @@ def api_canonical_character(character_id: str):
         ''',
         (character_id,),
     ).all()
-    return {**_catalog_character(character), 'owners': owners, 'tags': [_tag(tag) for tag in tags]}
+    tag_items = [_tag(tag) for tag in tags]
+    media = [
+        _media_item(item) for item in list_media(
+            tag_ids=[tag['id'] for tag in tag_items], limit=8, single_tag_only=True,
+        )
+    ] if tag_items else []
+    return {
+        **_catalog_character(character), 'owners': owners, 'tags': tag_items, 'media': media,
+    }
 
 
 @router.get('/characters', response_model=list[Character], response_model_exclude_none=True, summary='Персонажи игроков')
@@ -202,7 +219,7 @@ def api_character(character_id: int):
 
 @router.get('/tierlists', response_model=list[TierListSummary], response_model_exclude_none=True, summary='Публичные тирлисты')
 def api_tierlists():
-    return [_tierlist_summary(row) for row in list_public_tier_lists()]
+    return [_tierlist_summary(row) for row in attach_tier_list_previews(list_public_tier_lists())]
 
 
 @router.get('/tierlists/catalog', response_model=list[TierListCatalogCharacter], response_model_exclude_none=True, summary='Каталог персонажей для тирлистов')
@@ -351,7 +368,7 @@ def api_search(q: str = ''):
     for row in list_characters(limit=10000):
         if matches(row['name'], row['owner_tag'], row['description'], row['position_name'], row['affiliation_name']):
             groups['characters'].append(_search_result(
-                'character', row['id'], row['name'], row['owner_tag'], f'/characters/{row["id"]}',
+                'character', row['id'], row['name'], row['owner_tag'], f'/character-cards/{row["id"]}',
             ))
     for row in list_active_tags():
         if matches(row['name']):
@@ -366,7 +383,7 @@ def api_search(q: str = ''):
     for row in list_public_tier_lists():
         if matches(row['title'], row['owner_tag'], *row['game_names']):
             groups['tierlists'].append(_search_result(
-                'tierlist', row['id'], row['title'], row['owner_tag'], _site_url(f'/tierlists/{row["id"]}'),
+                'tierlist', row['id'], row['title'], row['owner_tag'], f'/tierlists/{row["id"]}',
             ))
     for kind, results in groups.items():
         groups[kind] = results[:8]

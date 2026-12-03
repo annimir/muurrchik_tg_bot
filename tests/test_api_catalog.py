@@ -68,6 +68,8 @@ class PublicCatalogApiTests(PostgresTestCase):
         self.assertEqual(tierlists.status_code, 200)
         self.assertEqual(tierlists.json()[0]['owner']['name'], 'player')
         self.assertEqual(tierlists.json()[0]['rankedCount'], 1)
+        self.assertEqual(tierlists.json()[0]['previewRows'][0]['tier'], 'S')
+        self.assertEqual(tierlists.json()[0]['previewRows'][0]['characters'][0]['id'], 'barbara')
         tierlist = self.client.get(f'/api/v1/tierlists/{self.tier_list["id"]}')
         self.assertEqual(tierlist.status_code, 200)
         self.assertEqual(tierlist.json()['entries'][0]['characterId'], 'barbara')
@@ -197,5 +199,5 @@ class PublicCatalogApiTests(PostgresTestCase):
             self.assertIn(path, schema['paths'])
         self.assertTrue(all(path.startswith('/api/v1/') for path in schema['paths']))
         self.assertFalse(any(name.startswith('Body_admin') for name in schema['components']['schemas']))
-        for name in ('Character', 'CanonicalCharacter', 'TierList', 'CalendarEvent', 'LorePage', 'InsightsPage', 'SearchResponse'):
+        for name in ('Character', 'CanonicalCharacter', 'CanonicalCharacterOwner', 'TierList', 'TierListPreviewRow', 'CalendarEvent', 'LorePage', 'InsightsPage', 'SearchResponse'):
             self.assertIn(name, schema['components']['schemas'])

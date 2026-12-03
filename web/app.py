@@ -19,7 +19,7 @@ mimetypes.add_type('image/webp', '.webp')
 def create_app():
     app = FastAPI(
         title='P.A.I.M.O.N. — архив сообщества',
-        version='0.4.2',
+        version='0.5.0',
         docs_url=None,
         redoc_url=None,
         openapi_url='/api/v1/openapi.json',
@@ -90,6 +90,9 @@ def create_app():
     @app.middleware('http')
     async def security_headers(request: Request, call_next):
         response = await call_next(request)
+        vary = response.headers.get('Vary')
+        if 'origin' not in {value.strip().lower() for value in (vary or '').split(',')}:
+            response.headers['Vary'] = f'{vary}, Origin' if vary else 'Origin'
         response.headers['X-Content-Type-Options'] = 'nosniff'
         response.headers['X-Frame-Options'] = 'DENY'
         response.headers['Referrer-Policy'] = 'strict-origin-when-cross-origin'

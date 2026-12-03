@@ -141,9 +141,22 @@ class TierListCatalogCharacter(BaseModel):
     affiliations: list[CatalogMetadata] = []
 
 
+class CanonicalCharacterOwner(CharacterOwner):
+    characterId: int
+    characterHref: str
+    roleName: str
+    isPrimary: bool
+
+
 class CanonicalCharacter(TierListCatalogCharacter):
-    owners: list[CharacterOwner] = []
+    owners: list[CanonicalCharacterOwner] = []
     tags: list[Tag] = []
+    media: list[MediaItem] = []
+
+
+class TierListPreviewRow(BaseModel):
+    tier: str
+    characters: list[TierListCatalogCharacter]
 
 
 class TierListSummary(BaseModel):
@@ -155,6 +168,7 @@ class TierListSummary(BaseModel):
     totalCount: int
     updatedAt: str
     href: str
+    previewRows: list[TierListPreviewRow] = []
 
 
 class TierListEntry(BaseModel):
