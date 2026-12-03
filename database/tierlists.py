@@ -18,6 +18,13 @@ def _title(value):
     return title
 
 
+def _author_note(value):
+    note = (value or '').replace('\r\n', '\n').replace('\r', '\n').strip()
+    if len(note) > 2000:
+        raise ValueError('Пояснительная записка должна содержать не более 2000 символов')
+    return note or None
+
+
 def _games(game_codes):
     games = sorted(set(game_codes))
     if not games or not set(games) <= set(tierlist_game_codes()):
@@ -33,18 +40,19 @@ def _insert_games(tx, tier_list_id, game_codes):
         ).close()
 
 
-def create_tier_list(user_id, title, game_codes):
+def create_tier_list(user_id, title, game_codes, author_note=None):
     title = _title(title)
+    author_note = _author_note(author_note)
     games = _games(game_codes)
     characters = list_tierlist_characters(games)
     with db.transaction() as tx:
         row = tx(
             '''
-            INSERT INTO tier_list (user_id, title)
-            SELECT id, %s FROM users WHERE id = %s
+            INSERT INTO tier_list (user_id, title, author_note)
+            SELECT id, %s, %s FROM users WHERE id = %s
             RETURNING id
             ''',
-            (title, user_id),
+            (title, author_note, user_id),
         ).one()
         if not row:
             raise ValueError('Игрок не найден')
@@ -64,7 +72,7 @@ def create_tier_list(user_id, title, game_codes):
 def list_user_tier_lists(user_id):
     return db(
         '''
-        SELECT tl.id, tl.title, tl.updated_at, u.id AS owner_id, u.tag AS owner_tag,
+        SELECT tl.id, tl.title, tl.author_note, tl.updated_at, u.id AS owner_id, u.tag AS owner_tag,
             COALESCE((SELECT array_agg(g.name ORDER BY g.name)
                 FROM tier_list_game tlg JOIN games g ON g.code = tlg.game_code
                 WHERE tlg.tier_list_id = tl.id), ARRAY[]::text[]) AS game_names,
@@ -84,7 +92,7 @@ def list_user_tier_lists(user_id):
 def list_public_tier_lists():
     return db(
         '''
-        SELECT tl.id, tl.title, tl.updated_at, u.id AS owner_id, u.tag AS owner_tag,
+        SELECT tl.id, tl.title, tl.author_note, tl.updated_at, u.id AS owner_id, u.tag AS owner_tag,
             COALESCE((SELECT array_agg(g.name ORDER BY g.name)
                 FROM tier_list_game tlg JOIN games g ON g.code = tlg.game_code
                 WHERE tlg.tier_list_id = tl.id), ARRAY[]::text[]) AS game_names,
@@ -196,8 +204,10 @@ def _tier_descriptions(descriptions):
 
 def update_tier_list(
     user_id, tier_list_id, title, game_codes, entries, version, tier_descriptions=None,
+    author_note=None,
 ):
     title = _title(title)
+    author_note = _author_note(author_note)
     games = _games(game_codes)
     catalog = list_tierlist_characters(games)
     characters = {character['id'] for character in catalog}
@@ -235,14 +245,14 @@ def update_tier_list(
         updated = tx(
             '''
             UPDATE tier_list
-            SET title = %s, lock_version = lock_version + 1, updated_at = now(),
+            SET title = %s, author_note = %s, lock_version = lock_version + 1, updated_at = now(),
                 first_saved_at = CASE
                     WHEN lock_version = 1 THEN COALESCE(first_saved_at, now())
                     ELSE first_saved_at
                 END
             WHERE id = %s
             ''',
-            (title, tier_list_id),
+            (title, author_note, tier_list_id),
         )
         updated.close()
         tx('DELETE FROM tier_list_game WHERE tier_list_id = %s', (tier_list_id,)).close()

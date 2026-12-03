@@ -162,6 +162,7 @@ class TierListPreviewRow(BaseModel):
 class TierListSummary(BaseModel):
     id: int
     title: str
+    authorNote: str | None = None
     owner: CharacterOwner
     games: list[str]
     rankedCount: int

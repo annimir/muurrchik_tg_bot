@@ -800,7 +800,11 @@ th { color: var(--gold); font-size: .78rem; letter-spacing: .08em; text-transfor
 .tierlist-create-form legend, .tierlist-settings legend { margin-bottom: 8px; color: var(--muted); font-size: .87rem; }
 .tierlist-settings { display: flex; align-items: end; flex-wrap: wrap; gap: 18px; margin-bottom: 16px; }
 .tierlist-settings > label { flex: 1 1 260px; }
+.tierlist-settings > .tierlist-author-note-field { flex-basis: 100%; }
 .tierlist-settings input[type="text"] { width: 100%; }
+.tierlist-author-note { margin-bottom: 16px; }
+.tierlist-author-note h2 { margin: 0 0 8px; font-size: 1rem; }
+.tierlist-author-note p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .tierlist-save-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
 .tierlist-status { color: var(--muted); font-size: .86rem; }
 .tierlist-status.is-error { color: var(--danger); }

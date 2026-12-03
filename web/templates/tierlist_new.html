@@ -7,6 +7,7 @@
     <form class="admin-form tierlist-create-form" method="post" action="/tierlists">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <label>Название<input type="text" name="title" maxlength="100" required autofocus placeholder="Мои любимые персонажи"></label>
+        <label>Пояснительная записка автора (необязательно)<textarea name="author_note" maxlength="2000" rows="4" placeholder="Например: оцениваю не силу, а личные впечатления от персонажей"></textarea></label>
         <fieldset><legend>Игры</legend>{% for game in games %}<label class="checkbox"><input type="checkbox" name="games" value="{{ game.code }}" {{ 'checked' if game.code in selected_games or selected_games|length == 0 else '' }}> {{ game.name }}</label>{% endfor %}</fieldset>
         <button class="button" type="submit">Создать и расставить тиры</button>
         <a class="button button-quiet" href="/tierlists/mine">Отмена</a>

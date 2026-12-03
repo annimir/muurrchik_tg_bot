@@ -4,6 +4,7 @@
 {% block scripts %}<script src="/static/tierlists.js" defer></script><script src="/static/tierlist_export.js" defer></script>{% endblock %}
 {% block content %}
 <section class="page-heading tierlist-heading"><div><div class="eyebrow">Тирлист · {{ tier_list.game_names|join(', ') }}</div><h1>{{ tier_list.title }}</h1><p>Автор: <a class="text-link" href="/users/{{ tier_list.user_id }}">{{ tier_list.owner_tag or 'Игрок' }}</a> · Обновлён {{ tier_list.updated_at|datetime_ru }}</p></div><div class="tierlist-export"><button class="button button-secondary" type="button" data-export-tierlist>Экспортировать в PNG</button><small data-export-status aria-live="polite"></small></div></section>
+{% if tier_list.author_note %}<section class="panel tierlist-author-note"><h2>Пояснительная записка автора</h2><p>{{ tier_list.author_note }}</p></section>{% endif %}
 <div data-tierlist-filters>
     {{ character_filters(filter_options, games) }}
     <p class="empty-state tier-filter-empty" data-filter-empty hidden>По выбранным фильтрам никого не найдено.</p>

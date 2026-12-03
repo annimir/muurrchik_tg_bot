@@ -9,6 +9,7 @@
     <input type="hidden" name="version" value="{{ tier_list.lock_version }}">
     <section class="panel tierlist-settings">
         <label>Название<input type="text" name="title" value="{{ tier_list.title }}" maxlength="100" required></label>
+        <label class="tierlist-author-note-field">Пояснительная записка автора (необязательно)<textarea name="author_note" maxlength="2000" rows="4" placeholder="Что важно знать об этом рейтинге">{{ tier_list.author_note or '' }}</textarea></label>
         <fieldset><legend>Игры</legend>{% for game in games %}<label class="checkbox"><input type="checkbox" name="games" value="{{ game.code }}" {{ 'checked' if game.code in tier_list.game_codes else '' }}> {{ game.name }}</label>{% endfor %}</fieldset>
         <div class="tierlist-save-actions"><button class="button" type="submit">Сохранить</button><span class="tierlist-status" role="status" aria-live="polite" data-save-status>Все изменения сохранены</span></div>
     </section>
