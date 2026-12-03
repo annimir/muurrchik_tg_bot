@@ -761,3 +761,8 @@ BEGIN
     END IF;
 END $$;
 CREATE INDEX IF NOT EXISTS idx_tier_list_entry_character ON tier_list_entry (character_id);
+
+ALTER TABLE tag_usage ADD COLUMN IF NOT EXISTS media_width INTEGER;
+ALTER TABLE tag_usage ADD COLUMN IF NOT EXISTS media_height INTEGER;
+CREATE INDEX IF NOT EXISTS idx_tag_usage_missing_dimensions ON tag_usage (id)
+    WHERE media_width IS NULL AND media_file_id IS NOT NULL;

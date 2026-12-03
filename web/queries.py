@@ -166,7 +166,7 @@ def list_media(
             SELECT DISTINCT ON (COALESCE(tu.media_file_unique_id, tu.media_file_id, tu.media_url, tu.id::text))
                 tu.id, tu.media_type, tu.media_file_id, tu.media_file_unique_id, tu.media_url,
                 tu.caption, tu.used_at, tu.is_public, tu.author_tg_id,
-                t.id AS tag_id, t.name AS tag_name,
+                tu.media_width, tu.media_height, t.id AS tag_id, t.name AS tag_name,
                 COALESCE(tu.media_file_unique_id, tu.media_file_id, tu.media_url, tu.id::text) AS media_key
             FROM tag_usage tu
             JOIN tag t ON t.id = tu.tag_id

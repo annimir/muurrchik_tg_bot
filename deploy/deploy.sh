@@ -89,6 +89,10 @@ if ! deployment_healthy; then
     exit 1
 fi
 
+if ! compose exec -T web python -m web.media_dimensions; then
+    echo "Media dimension backfill failed; it will be retried on the next deployment" >&2
+fi
+
 mkdir -p .deploy
 printf '%s\n' "$new_reference" > .deploy/current-image-reference
 echo "Deployment completed: $new_reference"

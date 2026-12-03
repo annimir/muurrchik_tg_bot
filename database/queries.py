@@ -376,19 +376,20 @@ def log_tag_usage(
     tag_id, telegram_message_id, author_tg_id, media_type,
     chat_id=None, message_thread_id=None, media_file_id=None,
     media_file_unique_id=None, media_url=None, caption=None,
+    media_width=None, media_height=None,
 ):
     query = '''
         INSERT INTO tag_usage (
             tag_id, telegram_message_id, author_tg_id, media_type,
             chat_id, message_thread_id, media_file_id, media_file_unique_id,
-            media_url, caption
+            media_url, caption, media_width, media_height
         )
-        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
     '''
     db(query, (
         tag_id, telegram_message_id, author_tg_id, media_type,
         chat_id, message_thread_id, media_file_id, media_file_unique_id,
-        media_url, caption,
+        media_url, caption, media_width, media_height,
     )).close()
 
 

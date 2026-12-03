@@ -37,9 +37,13 @@ def _log_tag_message_usage(update: Update, tag_id: int, user_id: int, media_type
         photo = message_obj.photo[-1]
         metadata['media_file_id'] = photo.file_id
         metadata['media_file_unique_id'] = photo.file_unique_id
+        metadata['media_width'] = getattr(photo, 'width', None)
+        metadata['media_height'] = getattr(photo, 'height', None)
     elif media_type == 'video':
         metadata['media_file_id'] = message_obj.video.file_id
         metadata['media_file_unique_id'] = message_obj.video.file_unique_id
+        metadata['media_width'] = getattr(message_obj.video, 'width', None)
+        metadata['media_height'] = getattr(message_obj.video, 'height', None)
     elif media_type == 'video_link':
         metadata['media_url'] = extract_video_url(message_obj.text or '')
 
