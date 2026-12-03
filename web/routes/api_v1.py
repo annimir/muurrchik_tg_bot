@@ -108,7 +108,7 @@ def _player_rows(user_id=None):
 def _player_summary(row):
     characters = [{
         'name': character['name'],
-        'href': _site_url(f'/characters/{character["id"]}'),
+        'href': f'/character-cards/{character["id"]}',
         'portrait': _site_url(f'/media/characters/{character["id"]}'),
         'description': (
             character['position_name'] or character['affiliation_name'] or character['description']
@@ -233,7 +233,7 @@ def api_player(slug: str):
         'tierlists': [{
             'title': tier_list['title'],
             'game': ', '.join(tier_list['game_names']),
-            'href': _site_url(f'/tierlists/{tier_list["id"]}'),
+            'href': f'/tierlists/{tier_list["id"]}',
         } for tier_list in list_user_tier_lists(user_id)],
         'media': [
             _media_item(row) for row in list_media(author_tg_id=user['tg_id'], limit=12)

@@ -228,9 +228,11 @@ JSONB-метаданные. Карточка `character` ссылается на
 - `GET /api/v1/characters` и `/characters/{id}` — персонажи игроков, владельцы,
   принадлежности, теги и связанные материалы;
 - `GET /api/v1/character-catalog` и `/character-catalog/{id}` — канонические
-  персонажи Genshin, HSR и ZZZ, их владельцы и теги;
+  персонажи Genshin, HSR, ZZZ и подтверждённые записи HI3, их владельцы,
+  отдельные ссылки на карточки ролей,
+  теги и связанные материалы;
 - `GET /api/v1/tierlists`, `/tierlists/{id}` и `/tierlists/catalog` — публичные
-  тирлисты, раскладки и игровой каталог;
+  тирлисты с превью, раскладки и игровой каталог;
 - `GET /api/v1/calendar/events` — события сообщества, циклы активностей и дни
   рождения из PostgreSQL; параметры `date_from`, `date_to`, `game`, `type`;
 - `GET /api/v1/calendar/feeds/{game}`, `/calendar/news/{game}/{category}`,
@@ -258,7 +260,7 @@ Vite на порту 5173; методов кроме GET нет. Telegram ID, а
 запрос без сохранения. Маршруты принимают только предопределённые идентификаторы
 источников и не позволяют передать произвольный URL.
 
-OpenAPI-схема версии `0.4.2` доступна на `/api/v1/openapi.json`; встроенные `/docs` и `/redoc`
+OpenAPI-схема версии `0.5.0` доступна на `/api/v1/openapi.json`; встроенные `/docs` и `/redoc`
 отключены. Swagger UI находится на `https://next.murrlestia.ru/api-docs.html` и закрыт
 Basic Auth тестового поддомена.
 

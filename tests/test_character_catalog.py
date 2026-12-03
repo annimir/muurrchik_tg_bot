@@ -42,7 +42,12 @@ class CharacterCatalogTests(PostgresTestCase):
         self.assertEqual(detail.json()['game'], 'genshin')
         self.assertEqual((detail.json()['birthMonth'], detail.json()['birthDay']), (11, 23))
         self.assertEqual(detail.json()['owners'][0]['name'], 'player')
+        self.assertEqual(
+            detail.json()['owners'][0]['characterHref'],
+            f'/character-cards/{detail.json()["owners"][0]["characterId"]}',
+        )
         self.assertEqual(detail.json()['tags'][0]['name'], 'ризли')
+        self.assertEqual(detail.json()['media'][0]['alt'], 'Материал: ризли')
 
         player = next(item for item in self.client.get('/api/v1/players').json() if item['name'] == 'player')
         self.assertEqual(player['characters'][0]['catalogId'], 'wriothesley')
@@ -89,7 +94,7 @@ class CharacterCatalogTests(PostgresTestCase):
         rizly = next(item for item in events.json() if item['characterSlug'] == 'wriothesley')
         self.assertEqual(rizly['gameCode'], 'genshin')
         self.assertEqual(rizly['start'], '2026-11-23')
-        self.assertEqual(rizly['href'], '/characters')
+        self.assertEqual(rizly['href'], '/characters/wriothesley')
 
         hsr = self.client.get(
             '/api/v1/calendar/events?date_from=2026-11-23&date_to=2026-11-23'
@@ -134,7 +139,7 @@ class CharacterCatalogTests(PostgresTestCase):
         )
         custom = next(item for item in events.json() if item['characterSlug'] == character['catalog_id'])
         self.assertEqual(custom['title'], 'Совершенно новая роль')
-        self.assertEqual(custom['href'], f'/characters/{character["id"]}')
+        self.assertEqual(custom['href'], f'/character-cards/{character["id"]}')
 
 
 if __name__ == '__main__':
