@@ -4,6 +4,11 @@
 {% include 'admin/_nav.html' %}
 <section class="page-heading"><div class="eyebrow">Редактор архива</div><h1>Персонажи</h1></section>
 {% if error %}<div class="form-error" role="alert">{{ error }}</div>{% endif %}
+{% if unlinked_characters %}<section class="panel">
+    <h2>Требуется привязка к каталогу</h2>
+    <p class="muted">Эти карточки не сопоставлены автоматически. Откройте редактирование и выберите канонического персонажа, не меняя владельца.</p>
+    <div class="table-wrap"><table><thead><tr><th>Карточка</th><th>Владелец</th><th>Действие</th></tr></thead><tbody>{% for character in unlinked_characters %}<tr><td>{{ character.name }}</td><td>{{ character.owner_tag or character.owner_id }}</td><td><a class="button button-small button-quiet" href="/admin/characters/{{ character.id }}/edit">Привязать</a></td></tr>{% endfor %}</tbody></table></div>
+</section>{% endif %}
 <section class="panel">
     <h2>Должности персонажей</h2>
     <form class="admin-form tag-forms" method="post" action="/admin/positions"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><label>Новая должность<input name="name" required maxlength="100"></label><button class="button" type="submit">Добавить должность</button></form>
@@ -14,8 +19,8 @@
     <form class="admin-form" method="post" action="/admin/characters" enctype="multipart/form-data">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <label>Игрок<select name="owner_user_id" required><option value="" disabled selected>Выберите игрока</option>{% for user in users %}<option value="{{ user.id }}">{{ user.tag or 'Игрок #' + user.id|string }}</option>{% endfor %}</select></label>
-        <label>Имя<input name="name" required maxlength="100"></label>
-        <label>День рождения<input name="birth_date" placeholder="ДД.ММ"></label>
+        <label>Канонический персонаж<select name="catalog_id" required><option value="" disabled selected>Выберите персонажа</option>{% for option in catalog_options %}<option value="{{ option.id }}">{{ option.name }}{% if option.game_name %} — {{ option.game_name }}{% endif %}</option>{% endfor %}</select></label>
+        <label>Отображаемое имя<input name="name" required maxlength="100"></label>
         <label>Должность<select name="position_id"><option value="">Не назначена</option>{% for position in positions %}<option value="{{ position.id }}">{{ position.name }}</option>{% endfor %}</select></label>
         <label>Ссылка на Wiki<input type="url" name="wiki_url" placeholder="https://..."></label>
         <label>Фотография<input type="file" name="photo" accept="image/png,image/jpeg,image/webp"></label>

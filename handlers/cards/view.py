@@ -46,6 +46,17 @@ def _birthday_text(birthday):
     return f'{birthday["day"]:02}.{birthday["month"]:02}'
 
 
+def _character_photo(character):
+    if character['photo_file_id']:
+        return character['photo_file_id']
+    catalog_image = character.get('catalog_image')
+    if catalog_image == '/static/api-media-link.svg':
+        return CARD_PLACEHOLDER
+    if catalog_image and catalog_image.startswith('/static/'):
+        return Path(__file__).resolve().parents[2] / 'web' / catalog_image.removeprefix('/')
+    return CARD_PLACEHOLDER
+
+
 def _player_markup(db_user, characters, lang):
     profile_url = f'{config.web_public_base_url}/users/{db_user["id"]}'
     rows = [[InlineKeyboardButton(
@@ -95,7 +106,7 @@ def _build_player_card(db_user: dict, display_name: str, lang: str):
     player_line = display_name
 
     if primary:
-        photo = primary['photo_file_id'] or CARD_PLACEHOLDER
+        photo = _character_photo(primary)
         heading = f'<b>{_esc(_excerpt(primary["name"].upper(), 100))}</b>'
         if db_user['chat_position']:
             heading += ' | ' + _esc(_excerpt(db_user['chat_position'], 100))
@@ -181,10 +192,12 @@ def _build_character_card(db_user, character, lang, page=0):
     if position:
         heading += '\n' + _esc(_excerpt(position['name'], 80))
     birthday_block = None
-    if character['birth_date']:
+    if character['birth_date'] or character.get('birth_month'):
+        birthday = character['birth_date'].strftime('%d.%m') if character['birth_date'] else (
+            f'{character["birth_day"]:02d}.{character["birth_month"]:02d}'
+        )
         birthday_block = _esc(message(
-            lang, card_character_birthday_label, 'card',
-            character['birth_date'].strftime('%d.%m'),
+            lang, card_character_birthday_label, 'card', birthday,
         ))
     tag_block = None
     tag_text = _character_tag_text(character['id'])
@@ -205,7 +218,7 @@ def _build_character_card(db_user, character, lang, page=0):
     if tag_block:
         blocks.append(tag_block)
 
-    photo = character['photo_file_id'] or CARD_PLACEHOLDER
+    photo = _character_photo(character)
     markup = _character_markup(db_user, character, page, len(chunks), lang)
     return '\n\n'.join(blocks), photo, markup
 

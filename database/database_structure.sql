@@ -665,3 +665,99 @@ CREATE INDEX IF NOT EXISTS idx_news_posts_public
 ALTER TABLE news_posts ADD COLUMN IF NOT EXISTS cover_image TEXT;
 ALTER TABLE news_posts ADD COLUMN IF NOT EXISTS cover_alt TEXT;
 ALTER TABLE news_posts ADD COLUMN IF NOT EXISTS tags TEXT[] NOT NULL DEFAULT '{}';
+
+DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM pg_tables WHERE tablename = 'tier_list_catalog_character')
+        AND NOT EXISTS (SELECT 1 FROM pg_tables WHERE tablename = 'character_catalog') THEN
+        ALTER TABLE tier_list_catalog_character RENAME TO character_catalog;
+    ELSIF EXISTS (SELECT 1 FROM pg_tables WHERE tablename = 'tier_list_catalog_character') THEN
+        DROP TABLE tier_list_catalog_character;
+    END IF;
+END $$;
+ALTER TABLE character_catalog ADD COLUMN IF NOT EXISTS name TEXT;
+ALTER TABLE character_catalog ADD COLUMN IF NOT EXISTS image TEXT;
+ALTER TABLE character_catalog ADD COLUMN IF NOT EXISTS birth_month SMALLINT;
+ALTER TABLE character_catalog ADD COLUMN IF NOT EXISTS birth_day SMALLINT;
+ALTER TABLE character_catalog ADD COLUMN IF NOT EXISTS kind TEXT NOT NULL DEFAULT 'game';
+UPDATE character_catalog
+SET name = COALESCE(data->>'name', name),
+    image = COALESCE(data->>'image', image, '/static/api-media-link.svg');
+ALTER TABLE character_catalog ALTER COLUMN name SET NOT NULL;
+ALTER TABLE character_catalog ALTER COLUMN image SET NOT NULL;
+ALTER TABLE character_catalog ALTER COLUMN game_code DROP NOT NULL;
+ALTER TABLE character_catalog DROP CONSTRAINT IF EXISTS character_catalog_kind_check;
+ALTER TABLE character_catalog ADD CONSTRAINT character_catalog_kind_check
+    CHECK (kind IN ('game', 'community'));
+ALTER TABLE character_catalog DROP CONSTRAINT IF EXISTS character_catalog_birthday_check;
+ALTER TABLE character_catalog ADD CONSTRAINT character_catalog_birthday_check
+    CHECK (
+        (birth_month IS NULL AND birth_day IS NULL)
+        OR (birth_month BETWEEN 1 AND 12 AND birth_day BETWEEN 1 AND 31)
+    );
+CREATE INDEX IF NOT EXISTS idx_character_catalog_birthday
+    ON character_catalog (birth_month, birth_day) WHERE birth_month IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_character_catalog_name ON character_catalog (lower(name));
+
+ALTER TABLE character ADD COLUMN IF NOT EXISTS catalog_id TEXT REFERENCES character_catalog(id) ON DELETE RESTRICT;
+CREATE INDEX IF NOT EXISTS idx_character_catalog_id ON character (catalog_id);
+UPDATE character c SET catalog_id = cc.id
+FROM character_catalog cc
+WHERE c.catalog_id IS NULL AND lower(c.name) = lower(cc.name)
+    AND (SELECT COUNT(*) FROM character_catalog matches WHERE lower(matches.name) = lower(c.name)) = 1;
+UPDATE character c SET catalog_id = 'tartaglia'
+WHERE c.catalog_id IS NULL AND lower(c.name) = lower('Чайлд')
+    AND EXISTS (SELECT 1 FROM character_catalog WHERE id = 'tartaglia');
+UPDATE character c SET catalog_id = 'wanderer'
+WHERE c.catalog_id IS NULL AND lower(c.name) = lower('Скарамучча')
+    AND EXISTS (SELECT 1 FROM character_catalog WHERE id = 'wanderer');
+UPDATE character c SET catalog_id = 'rhinedottir'
+WHERE c.catalog_id IS NULL AND lower(c.name) = lower('Рэйндоттир')
+    AND EXISTS (SELECT 1 FROM character_catalog WHERE id = 'rhinedottir');
+
+UPDATE character_catalog cc SET birth_month = EXTRACT(MONTH FROM c.birth_date), birth_day = EXTRACT(DAY FROM c.birth_date)
+FROM character c
+WHERE c.catalog_id = cc.id AND c.birth_date IS NOT NULL AND cc.birth_month IS NULL
+    AND (
+        SELECT COUNT(DISTINCT c2.birth_date) FROM character c2
+        WHERE c2.catalog_id = cc.id AND c2.birth_date IS NOT NULL
+    ) = 1;
+
+ALTER TABLE tag_alias ADD COLUMN IF NOT EXISTS catalog_id TEXT REFERENCES character_catalog(id) ON DELETE CASCADE;
+UPDATE tag_alias ta SET catalog_id = cc.id
+FROM character_catalog cc
+WHERE ta.catalog_id IS NULL AND lower(ta.alias) = lower(cc.name)
+    AND (SELECT COUNT(*) FROM character_catalog matches WHERE lower(matches.name) = lower(ta.alias)) = 1;
+
+CREATE TABLE IF NOT EXISTS tag_character (
+    tag_id       INTEGER NOT NULL REFERENCES tag(id) ON DELETE CASCADE,
+    character_id TEXT NOT NULL REFERENCES character_catalog(id) ON DELETE CASCADE,
+    relation     TEXT NOT NULL CHECK (relation IN ('main', 'alias')),
+    PRIMARY KEY (tag_id, character_id)
+);
+CREATE INDEX IF NOT EXISTS idx_tag_character_character ON tag_character (character_id, tag_id);
+INSERT INTO tag_character (tag_id, character_id, relation)
+SELECT t.id, cc.id, 'main'
+FROM tag t
+JOIN character_catalog cc ON lower(cc.name) = lower(t.name)
+WHERE (SELECT COUNT(*) FROM character_catalog matches WHERE lower(matches.name) = lower(t.name)) = 1
+ON CONFLICT DO NOTHING;
+INSERT INTO tag_character (tag_id, character_id, relation)
+SELECT ta.tag_id, cc.id, 'alias'
+FROM tag_alias ta
+JOIN character_catalog cc ON lower(cc.name) = lower(ta.alias)
+WHERE (SELECT COUNT(*) FROM character_catalog matches WHERE lower(matches.name) = lower(ta.alias)) = 1
+ON CONFLICT DO NOTHING;
+
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint
+        WHERE conname = 'fk_tier_list_entry_catalog' AND conrelid = 'tier_list_entry'::regclass
+    ) THEN
+        ALTER TABLE tier_list_entry
+            ADD CONSTRAINT fk_tier_list_entry_catalog
+            FOREIGN KEY (character_id) REFERENCES character_catalog(id) ON DELETE RESTRICT NOT VALID;
+    END IF;
+END $$;
+CREATE INDEX IF NOT EXISTS idx_tier_list_entry_character ON tier_list_entry (character_id);

@@ -1,0 +1,538 @@
+{
+  "aino": {
+    "day": 21,
+    "month": 9
+  },
+  "albedo": {
+    "day": 13,
+    "month": 9
+  },
+  "alhaitham": {
+    "day": 11,
+    "month": 2
+  },
+  "aloy": {
+    "day": 4,
+    "month": 4
+  },
+  "alyosha": {
+    "day": 9,
+    "month": 2
+  },
+  "amber": {
+    "day": 10,
+    "month": 8
+  },
+  "arataki_itto": {
+    "day": 1,
+    "month": 6
+  },
+  "arlecchino": {
+    "day": 22,
+    "month": 8
+  },
+  "baizhu": {
+    "day": 25,
+    "month": 4
+  },
+  "barbara": {
+    "day": 5,
+    "month": 7
+  },
+  "beidou": {
+    "day": 14,
+    "month": 2
+  },
+  "bennett": {
+    "day": 29,
+    "month": 2
+  },
+  "candace": {
+    "day": 3,
+    "month": 5
+  },
+  "charlotte": {
+    "day": 10,
+    "month": 4
+  },
+  "chasca": {
+    "day": 10,
+    "month": 12
+  },
+  "chevreuse": {
+    "day": 10,
+    "month": 1
+  },
+  "chiori": {
+    "day": 17,
+    "month": 8
+  },
+  "chongyun": {
+    "day": 7,
+    "month": 9
+  },
+  "citlali": {
+    "day": 20,
+    "month": 1
+  },
+  "clorinde": {
+    "day": 20,
+    "month": 9
+  },
+  "collei": {
+    "day": 8,
+    "month": 5
+  },
+  "columbina": {
+    "day": 14,
+    "month": 1
+  },
+  "cyno": {
+    "day": 23,
+    "month": 6
+  },
+  "dahlia": {
+    "day": 25,
+    "month": 5
+  },
+  "dehya": {
+    "day": 7,
+    "month": 4
+  },
+  "diluc": {
+    "day": 30,
+    "month": 4
+  },
+  "diona": {
+    "day": 18,
+    "month": 1
+  },
+  "dori": {
+    "day": 21,
+    "month": 12
+  },
+  "durin": {
+    "day": 14,
+    "month": 3
+  },
+  "emilie": {
+    "day": 22,
+    "month": 9
+  },
+  "escoffier": {
+    "day": 8,
+    "month": 6
+  },
+  "eula": {
+    "day": 25,
+    "month": 10
+  },
+  "faruzan": {
+    "day": 20,
+    "month": 8
+  },
+  "fischl": {
+    "day": 27,
+    "month": 5
+  },
+  "flins": {
+    "day": 31,
+    "month": 10
+  },
+  "freminet": {
+    "day": 24,
+    "month": 9
+  },
+  "furina": {
+    "day": 13,
+    "month": 10
+  },
+  "gaming": {
+    "day": 22,
+    "month": 12
+  },
+  "ganyu": {
+    "day": 2,
+    "month": 12
+  },
+  "gorou": {
+    "day": 18,
+    "month": 5
+  },
+  "hsr-1001": {
+    "day": 7,
+    "month": 3
+  },
+  "hsr-1224": {
+    "day": 7,
+    "month": 3
+  },
+  "hu_tao": {
+    "day": 15,
+    "month": 7
+  },
+  "iansan": {
+    "day": 8,
+    "month": 8
+  },
+  "ifa": {
+    "day": 23,
+    "month": 3
+  },
+  "illuga": {
+    "day": 23,
+    "month": 12
+  },
+  "ineffa": {
+    "day": 2,
+    "month": 4
+  },
+  "jahoda": {
+    "day": 5,
+    "month": 1
+  },
+  "jean": {
+    "day": 14,
+    "month": 3
+  },
+  "kachina": {
+    "day": 22,
+    "month": 4
+  },
+  "kaedehara_kazuha": {
+    "day": 29,
+    "month": 10
+  },
+  "kaeya": {
+    "day": 30,
+    "month": 11
+  },
+  "kamisato_ayaka": {
+    "day": 28,
+    "month": 9
+  },
+  "kamisato_ayato": {
+    "day": 26,
+    "month": 3
+  },
+  "kaveh": {
+    "day": 9,
+    "month": 7
+  },
+  "keqing": {
+    "day": 20,
+    "month": 11
+  },
+  "kinich": {
+    "day": 11,
+    "month": 11
+  },
+  "kirara": {
+    "day": 22,
+    "month": 1
+  },
+  "klee": {
+    "day": 27,
+    "month": 7
+  },
+  "kujou_sara": {
+    "day": 14,
+    "month": 7
+  },
+  "kuki_shinobu": {
+    "day": 27,
+    "month": 7
+  },
+  "lan_yan": {
+    "day": 6,
+    "month": 1
+  },
+  "lauma": {
+    "day": 1,
+    "month": 3
+  },
+  "layla": {
+    "day": 19,
+    "month": 12
+  },
+  "linnea": {
+    "day": 23,
+    "month": 5
+  },
+  "lisa": {
+    "day": 9,
+    "month": 6
+  },
+  "lohen": {
+    "day": 3,
+    "month": 4
+  },
+  "lynette": {
+    "day": 2,
+    "month": 2
+  },
+  "lyney": {
+    "day": 2,
+    "month": 2
+  },
+  "mavuika": {
+    "day": 28,
+    "month": 8
+  },
+  "mika": {
+    "day": 11,
+    "month": 8
+  },
+  "mona": {
+    "day": 31,
+    "month": 8
+  },
+  "mualani": {
+    "day": 3,
+    "month": 8
+  },
+  "nahida": {
+    "day": 27,
+    "month": 10
+  },
+  "navia": {
+    "day": 16,
+    "month": 8
+  },
+  "nefer": {
+    "day": 9,
+    "month": 5
+  },
+  "neuvillette": {
+    "day": 18,
+    "month": 12
+  },
+  "nicole": {
+    "day": 29,
+    "month": 9
+  },
+  "nilou": {
+    "day": 3,
+    "month": 12
+  },
+  "ningguang": {
+    "day": 26,
+    "month": 8
+  },
+  "noelle": {
+    "day": 21,
+    "month": 3
+  },
+  "odette": {
+    "day": 20,
+    "month": 2
+  },
+  "ororon": {
+    "day": 14,
+    "month": 10
+  },
+  "prune": {
+    "day": 20,
+    "month": 11
+  },
+  "qiqi": {
+    "day": 3,
+    "month": 3
+  },
+  "raiden_shogun": {
+    "day": 26,
+    "month": 6
+  },
+  "razor": {
+    "day": 9,
+    "month": 9
+  },
+  "rosaria": {
+    "day": 24,
+    "month": 1
+  },
+  "sandrone": {
+    "day": 13,
+    "month": 1
+  },
+  "sangonomiya_kokomi": {
+    "day": 22,
+    "month": 2
+  },
+  "sayu": {
+    "day": 19,
+    "month": 10
+  },
+  "sethos": {
+    "day": 31,
+    "month": 5
+  },
+  "shenhe": {
+    "day": 10,
+    "month": 3
+  },
+  "shikanoin_heizou": {
+    "day": 24,
+    "month": 7
+  },
+  "sigewinne": {
+    "day": 30,
+    "month": 3
+  },
+  "skirk": {
+    "day": 5,
+    "month": 11
+  },
+  "sucrose": {
+    "day": 26,
+    "month": 11
+  },
+  "tartaglia": {
+    "day": 20,
+    "month": 7
+  },
+  "thoma": {
+    "day": 9,
+    "month": 1
+  },
+  "tighnari": {
+    "day": 29,
+    "month": 12
+  },
+  "varesa": {
+    "day": 15,
+    "month": 11
+  },
+  "varka": {
+    "day": 17,
+    "month": 2
+  },
+  "venti": {
+    "day": 16,
+    "month": 6
+  },
+  "vesna": {
+    "day": 4,
+    "month": 2
+  },
+  "vodyanitsa": {
+    "day": 29,
+    "month": 3
+  },
+  "wanderer": {
+    "day": 3,
+    "month": 1
+  },
+  "wriothesley": {
+    "day": 23,
+    "month": 11
+  },
+  "xiangling": {
+    "day": 2,
+    "month": 11
+  },
+  "xianyun": {
+    "day": 11,
+    "month": 4
+  },
+  "xiao": {
+    "day": 17,
+    "month": 4
+  },
+  "xilonen": {
+    "day": 13,
+    "month": 3
+  },
+  "xingqiu": {
+    "day": 9,
+    "month": 10
+  },
+  "xinyan": {
+    "day": 16,
+    "month": 10
+  },
+  "yae_miko": {
+    "day": 27,
+    "month": 6
+  },
+  "yanfei": {
+    "day": 28,
+    "month": 7
+  },
+  "yaoyao": {
+    "day": 6,
+    "month": 3
+  },
+  "yelan": {
+    "day": 20,
+    "month": 4
+  },
+  "yoimiya": {
+    "day": 21,
+    "month": 6
+  },
+  "yumemizuki_mizuki": {
+    "day": 16,
+    "month": 3
+  },
+  "yun_jin": {
+    "day": 21,
+    "month": 5
+  },
+  "zhongli": {
+    "day": 31,
+    "month": 12
+  },
+  "zibai": {
+    "day": 15,
+    "month": 5
+  },
+  "zzz-1011": {
+    "day": 20,
+    "month": 2
+  },
+  "zzz-1021": {
+    "day": 30,
+    "month": 7
+  },
+  "zzz-1031": {
+    "day": 11,
+    "month": 11
+  },
+  "zzz-1061": {
+    "day": 2,
+    "month": 6
+  },
+  "zzz-1081": {
+    "day": 25,
+    "month": 11
+  },
+  "zzz-1111": {
+    "day": 2,
+    "month": 5
+  },
+  "zzz-1121": {
+    "day": 23,
+    "month": 12
+  },
+  "zzz-1141": {
+    "day": 4,
+    "month": 10
+  },
+  "zzz-1181": {
+    "day": 14,
+    "month": 4
+  },
+  "zzz-1191": {
+    "day": 4,
+    "month": 1
+  },
+  "zzz-1211": {
+    "day": 23,
+    "month": 9
+  },
+  "zzz-1241": {
+    "day": 1,
+    "month": 9
+  }
+}

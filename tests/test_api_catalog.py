@@ -184,7 +184,8 @@ class PublicCatalogApiTests(PostgresTestCase):
     def test_openapi_contains_catalog_without_admin_paths(self):
         schema = self.client.get('/api/v1/openapi.json').json()
         for path in (
-            '/api/v1/characters', '/api/v1/characters/{character_id}', '/api/v1/tierlists',
+            '/api/v1/characters', '/api/v1/characters/{character_id}',
+            '/api/v1/character-catalog', '/api/v1/character-catalog/{character_id}', '/api/v1/tierlists',
             '/api/v1/tierlists/catalog', '/api/v1/tierlists/{tier_list_id}',
             '/api/v1/calendar/events', '/api/v1/calendar/feeds/{game}',
             '/api/v1/calendar/news/{game}/{category}', '/api/v1/calendar/versions/{code}',
@@ -196,5 +197,5 @@ class PublicCatalogApiTests(PostgresTestCase):
             self.assertIn(path, schema['paths'])
         self.assertTrue(all(path.startswith('/api/v1/') for path in schema['paths']))
         self.assertFalse(any(name.startswith('Body_admin') for name in schema['components']['schemas']))
-        for name in ('Character', 'TierList', 'CalendarEvent', 'LorePage', 'InsightsPage', 'SearchResponse'):
+        for name in ('Character', 'CanonicalCharacter', 'TierList', 'CalendarEvent', 'LorePage', 'InsightsPage', 'SearchResponse'):
             self.assertIn(name, schema['components']['schemas'])

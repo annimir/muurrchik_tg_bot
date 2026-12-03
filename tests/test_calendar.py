@@ -36,7 +36,7 @@ class CalendarIntegrationTests(PostgresTestCase):
     def test_admin_crud_public_calendar_and_filters(self):
         queries.set_birthday(100, 'player', 15, 11)
         queries.create_character_row(
-            self.user['id'], 'Фурина', date(2000, 11, 16), None, 'Описание', True,
+            self.user['id'], 'Ризли', date(2000, 11, 23), None, 'Описание', True,
         )
         response = self._create_event()
         self.assertEqual(response.status_code, 303, response.text)
@@ -44,7 +44,7 @@ class CalendarIntegrationTests(PostgresTestCase):
 
         calendar = self.client.get('/calendar?year=2026&month=11')
         self.assertEqual(calendar.status_code, 200, calendar.text)
-        for text in ('Витая бездна', 'Баннер новой версии', 'player', 'Фурина', 'Ноябрь'):
+        for text in ('Витая бездна', 'Баннер новой версии', 'player', 'Ризли', 'Ноябрь'):
             self.assertIn(text, calendar.text)
         self.assertIn('--game-color: #d8bc72', calendar.text)
         self.assertIn('--game-color: #a89be8', calendar.text)
@@ -54,14 +54,14 @@ class CalendarIntegrationTests(PostgresTestCase):
         self.assertIn('Витая бездна', genshin.text)
         self.assertNotIn('Баннер новой версии', genshin.text)
         self.assertIn('player', genshin.text)
-        self.assertIn('Фурина', genshin.text)
+        self.assertIn('Ризли', genshin.text)
         banners = self.client.get('/calendar?year=2026&month=11&type=banner')
         self.assertNotIn('Витая бездна', banners.text)
         self.assertIn('Баннер новой версии', banners.text)
-        self.assertNotIn('Фурина', banners.text)
+        self.assertNotIn('Ризли', banners.text)
         players = self.client.get('/calendar?year=2026&month=11&type=player_birthday')
         self.assertIn('player', players.text)
-        self.assertNotIn('Фурина', players.text)
+        self.assertNotIn('Ризли', players.text)
         self.assertNotIn('Витая бездна', players.text)
 
         switched_month = self.client.get('/calendar?month_value=2026-12')
@@ -96,23 +96,26 @@ class CalendarIntegrationTests(PostgresTestCase):
     def test_leap_birthdays_repeat_and_left_players_are_hidden(self):
         queries.set_birthday(100, 'player', 29, 2)
         queries.create_character_row(
-            self.user['id'], 'Фурина', date(2000, 2, 29), None, None, True,
+            self.user['id'], 'Тестовый персонаж', date(2000, 2, 29), None, None, True,
         )
 
         leap = self.client.get('/calendar?year=2028&month=2')
         regular = self.client.get('/calendar?year=2027&month=2')
         self.assertIn('player', leap.text)
-        self.assertIn('Фурина', leap.text)
+        self.assertIn('Тестовый персонаж', leap.text)
         self.assertIn('datetime="2028-02-29"', leap.text)
         self.assertIn('player', regular.text)
-        self.assertIn('Фурина', regular.text)
+        self.assertIn('Тестовый персонаж', regular.text)
         self.assertIn('datetime="2027-02-28"', regular.text)
         self.assertIn('29.02', regular.text)
 
         queries.db('UPDATE users SET left_at = now() WHERE id = %s', (self.user['id'],)).close()
+        queries.db(
+            "UPDATE character_catalog SET is_active = FALSE WHERE kind = 'community' AND name = 'Тестовый персонаж'"
+        ).close()
         hidden = self.client.get('/calendar?year=2028&month=2')
         self.assertNotIn('agenda-player_birthday-', hidden.text)
-        self.assertNotIn('agenda-character_birthday-', hidden.text)
+        self.assertNotIn('Тестовый персонаж', hidden.text)
 
     def test_week_timeline_groups_categories_and_loads_fragments(self):
         from database.calendar import create_calendar_event
@@ -121,7 +124,7 @@ class CalendarIntegrationTests(PostgresTestCase):
         queries.db("INSERT INTO games (code, name) VALUES ('zzz', 'Zenless Zone Zero')").close()
         queries.set_birthday(100, 'player', 15, 11)
         queries.create_character_row(
-            self.user['id'], 'Фурина', date(2000, 11, 16), None, None, True,
+            self.user['id'], 'Тестовый персонаж', date(2000, 11, 16), None, None, True,
         )
         create_calendar_event(
             100, 'genshin', 'Длинный ивент', '', 'event',
@@ -165,7 +168,9 @@ class CalendarIntegrationTests(PostgresTestCase):
             [row['label'] for row in page['rows']],
             ['Дни рождения', 'Genshin Impact', 'Honkai: Star Rail', 'Zenless Zone Zero'],
         )
-        self.assertEqual(len(page['rows'][0]['bars']), 2)
+        birthday_titles = {bar['title'] for bar in page['rows'][0]['bars']}
+        self.assertIn('player', birthday_titles)
+        self.assertIn('Тестовый персонаж', birthday_titles)
         self.assertEqual(
             (page['rows'][1]['bars'][0]['column'], page['rows'][1]['bars'][0]['span']),
             (2, 11),

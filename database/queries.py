@@ -132,14 +132,9 @@ def get_all_birthdays():
 # ====================
 
 def get_todays_character_birthdays(day, month):
-    query = '''
-        SELECT c.id, c.name, u.tg_id AS owner_tg_id, u.tag AS owner_username
-        FROM character c
-        JOIN users u ON u.id = c.owner_user_id
-        WHERE EXTRACT(DAY FROM c.birth_date)::int = %s
-          AND EXTRACT(MONTH FROM c.birth_date)::int = %s
-    '''
-    return db(query, (day, month)).all()
+    from services.character_catalog import list_character_birthdays
+
+    return list_character_birthdays(day, month)
 
 
 # ==================== CHATS / ЧЛЕНСТВО ====================
@@ -251,7 +246,11 @@ def create_tag(name, created_by_tg_id=None):
         VALUES (%s, 'ACTIVE', %s)
         RETURNING *
     '''
-    return db(query, (name, created_by_tg_id)).one()
+    row = db(query, (name, created_by_tg_id)).one()
+    from services.character_catalog import link_tag_to_catalog_by_name
+
+    link_tag_to_catalog_by_name(row['id'], name, 'main')
+    return row
 
 
 def get_all_tags():
@@ -279,6 +278,9 @@ def rename_tag(tag_id, new_name):
 
 def add_tag_alias(tag_id, alias):
     db('INSERT INTO tag_alias (tag_id, alias) VALUES (%s, %s)', (tag_id, alias)).close()
+    from services.character_catalog import link_tag_to_catalog_by_name
+
+    link_tag_to_catalog_by_name(tag_id, alias, 'alias')
 
 
 def get_all_tag_aliases():
@@ -458,15 +460,29 @@ def get_user_character_count(user_id) -> int:
 
 def get_user_characters(user_id):
     query = '''
-        SELECT * FROM character
-        WHERE owner_user_id = %s
-        ORDER BY is_primary DESC, created_at
+        SELECT c.*, cc.birth_month, cc.birth_day, cc.image AS catalog_image,
+            cc.game_code, g.name AS game_name
+        FROM character c
+        LEFT JOIN character_catalog cc ON cc.id = c.catalog_id
+        LEFT JOIN games g ON g.code = cc.game_code
+        WHERE c.owner_user_id = %s
+        ORDER BY c.is_primary DESC, c.created_at
     '''
     return db(query, (user_id,)).all()
 
 
 def get_character_by_id(character_id):
-    return db('SELECT * FROM character WHERE id = %s', (character_id,)).one()
+    return db(
+        '''
+        SELECT c.*, cc.birth_month, cc.birth_day, cc.image AS catalog_image,
+            cc.game_code, g.name AS game_name
+        FROM character c
+        LEFT JOIN character_catalog cc ON cc.id = c.catalog_id
+        LEFT JOIN games g ON g.code = cc.game_code
+        WHERE c.id = %s
+        ''',
+        (character_id,),
+    ).one()
 
 
 def get_character_tags(character_id):
@@ -476,7 +492,9 @@ def get_character_tags(character_id):
             COALESCE(array_agg(ta.alias ORDER BY lower(ta.alias))
                 FILTER (WHERE ta.id IS NOT NULL), ARRAY[]::text[]) AS aliases
         FROM character c
-        JOIN tag t ON lower(t.name) = lower(c.name) OR EXISTS (
+        JOIN tag t ON EXISTS (
+            SELECT 1 FROM tag_character tc WHERE tc.character_id = c.catalog_id AND tc.tag_id = t.id
+        ) OR lower(t.name) = lower(c.name) OR EXISTS (
             SELECT 1 FROM tag_alias linked_alias
             WHERE linked_alias.tag_id = t.id AND lower(linked_alias.alias) = lower(c.name)
         )
@@ -490,12 +508,16 @@ def get_character_tags(character_id):
 
 
 def create_character_row(owner_user_id, name, birth_date, photo_file_id, description, is_primary):
+    from services.character_catalog import resolve_catalog_for_character, sync_catalog_birthday
+
+    catalog_id = resolve_catalog_for_character(name)
+    sync_catalog_birthday(catalog_id, birth_date)
     query = '''
-        INSERT INTO character (owner_user_id, name, birth_date, photo_file_id, description, is_primary)
-        VALUES (%s, %s, %s, %s, %s, %s)
+        INSERT INTO character (owner_user_id, name, birth_date, photo_file_id, description, is_primary, catalog_id)
+        VALUES (%s, %s, %s, %s, %s, %s, %s)
         RETURNING *
     '''
-    return db(query, (owner_user_id, name, birth_date, photo_file_id, description, is_primary)).one()
+    return db(query, (owner_user_id, name, birth_date, photo_file_id, description, is_primary, catalog_id)).one()
 
 
 def apply_character_edit(character_id, description=None, photo_file_id=None, birth_date=None):
@@ -529,7 +551,17 @@ def set_character_primary(user_id, character_id):
 
 
 def get_primary_character(user_id):
-    return db('SELECT * FROM character WHERE owner_user_id = %s AND is_primary = TRUE', (user_id,)).one()
+    return db(
+        '''
+        SELECT c.*, cc.birth_month, cc.birth_day, cc.image AS catalog_image,
+            cc.game_code, g.name AS game_name
+        FROM character c
+        LEFT JOIN character_catalog cc ON cc.id = c.catalog_id
+        LEFT JOIN games g ON g.code = cc.game_code
+        WHERE c.owner_user_id = %s AND c.is_primary = TRUE
+        ''',
+        (user_id,),
+    ).one()
 
 
 # ==================== CHARACTER REQUESTS ====================
@@ -602,15 +634,21 @@ def approve_character_create_request(request_id):
             raise CharacterApprovalError('character_name_taken')
 
         is_primary = count == 0
+        from services.character_catalog import resolve_catalog_for_character, sync_catalog_birthday
+
+        catalog_id = resolve_catalog_for_character(req['name'])
+        sync_catalog_birthday(catalog_id, req['birth_date'])
         character = tx(
             '''
-            INSERT INTO character (owner_user_id, name, birth_date, photo_file_id, description, is_primary)
-            VALUES (%s, %s, %s, %s, %s, %s)
+            INSERT INTO character (
+                owner_user_id, name, birth_date, photo_file_id, description, is_primary, catalog_id
+            )
+            VALUES (%s, %s, %s, %s, %s, %s, %s)
             RETURNING *
             ''',
             (
                 req['user_id'], req['name'], req['birth_date'], req['photo_file_id'],
-                req['description'], is_primary,
+                req['description'], is_primary, catalog_id,
             ),
         ).one()
 
@@ -623,6 +661,17 @@ def approve_character_create_request(request_id):
                 (req['name'], owner['tg_id'] if owner else None),
             ).one()
 
+        if created_tag:
+            tx(
+                '''
+                INSERT INTO tag_character (tag_id, character_id, relation)
+                SELECT %s, cc.id, 'main' FROM character_catalog cc
+                WHERE lower(cc.name) = lower(%s)
+                    AND (SELECT COUNT(*) FROM character_catalog matches WHERE lower(matches.name) = lower(%s)) = 1
+                ON CONFLICT DO NOTHING
+                ''',
+                (created_tag['id'], created_tag['name'], created_tag['name']),
+            ).close()
         tx(
             "UPDATE character_requests SET status = 'approved', resolved_at = now() WHERE id = %s",
             (request_id,),

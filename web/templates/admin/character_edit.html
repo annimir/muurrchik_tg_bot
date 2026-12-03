@@ -8,8 +8,9 @@
     <form class="admin-form" method="post" action="/admin/characters/{{ character.id }}/edit" enctype="multipart/form-data">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <input type="hidden" name="version" value="{{ character.lock_version }}">
-        <label>Имя<input name="name" required maxlength="100" value="{{ character.name }}"></label>
-        <label>День рождения<input name="birth_date" placeholder="ДД.ММ" value="{% if birth_date_input is not none %}{{ birth_date_input }}{% elif character.birth_date %}{{ character.birth_date|birthday_ru }}{% endif %}"></label>
+        <label>Канонический персонаж<select name="catalog_id" required>{% if not character.catalog_id %}<option value="" selected disabled>Выберите персонажа</option>{% endif %}{% for option in catalog_options %}<option value="{{ option.id }}" {{ 'selected' if option.id == character.catalog_id else '' }}>{{ option.name }}{% if option.game_name %} — {{ option.game_name }}{% endif %}</option>{% endfor %}</select></label>
+        <label>Отображаемое имя<input name="name" required maxlength="100" value="{{ character.name }}"></label>
+        {% if catalog %}<p class="muted">{% if catalog.game_name %}Игра: {{ catalog.game_name }}. {% endif %}{% if catalog.birth_month %}День рождения: {{ '%02d'|format(catalog.birth_day) }}.{{ '%02d'|format(catalog.birth_month) }}.{% else %}День рождения не указан в каталоге.{% endif %}</p>{% endif %}
         <label>Должность<select name="position_id"><option value="">Не назначена</option>{% for position in positions %}<option value="{{ position.id }}" {{ 'selected' if position.id == character.position_id else '' }}>{{ position.name }}</option>{% endfor %}</select></label>
         <label>Ссылка на Wiki<input type="url" name="wiki_url" value="{{ character.wiki_url or '' }}" placeholder="https://..."></label>
         <label class="form-wide">Описание<textarea name="description" rows="6" maxlength="5000">{{ character.description or '' }}</textarea></label>

@@ -111,7 +111,7 @@ def _row(label, subtitle, events, range_start, range_end):
     }
 
 
-def _birthdays(range_start, range_end, event_type):
+def _birthdays(range_start, range_end, event_type, game_code=''):
     events = []
     sources = []
     if event_type in {'', 'player_birthday'}:
@@ -121,6 +121,8 @@ def _birthdays(range_start, range_end, event_type):
     for year in range(range_start.year, range_end.year + 1):
         for kind, rows in sources:
             for row in rows:
+                if kind == 'character_birthday' and game_code and row['game_code'] != game_code:
+                    continue
                 item = _birthday_event(row, year, kind)
                 occurrence = item['occurrence_date']
                 if range_start <= occurrence <= range_end:
@@ -182,7 +184,7 @@ def build_calendar_timeline(
 
     rows = []
     if event_type in {'', 'player_birthday', 'character_birthday'}:
-        birthdays = _birthdays(range_start, range_end, event_type)
+        birthdays = _birthdays(range_start, range_end, event_type, game_code)
         rows.append(_row('Дни рождения', 'Игроки и персонажи', birthdays, range_start, range_end))
 
     visible_games = [
