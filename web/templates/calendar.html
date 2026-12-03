@@ -15,7 +15,7 @@
         <label>Тип события<select name="type"><option value="">Все события</option>{% for value, label in event_types %}<option value="{{ value }}" {% if selected_type == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
         <button class="button" type="submit">Показать</button>
     </form>
-    <p class="muted calendar-filter-note">Фильтр по игре применяется к ивентам и баннерам. Дни рождения отображаются независимо от выбранной игры.</p>
+    <p class="muted calendar-filter-note">Фильтр по игре применяется к ивентам, баннерам и дням рождения персонажей. Дни рождения игроков отображаются всегда.</p>
     <div class="calendar-legend"><span class="calendar-legend-item calendar-event-player_birthday">Дни рождения игроков</span><span class="calendar-legend-item calendar-event-character_birthday">Дни рождения персонажей</span>{% for game in calendar_games %}<span class="calendar-game-legend" style="--game-color: {{ game.color }}">{{ game.name }}</span>{% endfor %}</div>
     <div class="calendar-scroll" tabindex="0" aria-label="Календарь на {{ month_name }} {{ year }}">
         <div class="calendar-grid">

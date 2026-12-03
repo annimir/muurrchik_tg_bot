@@ -5,7 +5,13 @@ import threading
 from functools import lru_cache
 from pathlib import Path
 
-CATALOG_PATH = Path(__file__).resolve().parent.parent / 'web' / 'content' / 'tierlist_characters.json'
+CONTENT_PATH = Path(__file__).resolve().parent.parent / 'web' / 'content'
+CATALOG_PATHS = (
+    CONTENT_PATH / 'tierlist_characters.json',
+    CONTENT_PATH / 'characters_hsr.json',
+    CONTENT_PATH / 'characters_zzz.json',
+)
+BIRTHDAYS_PATH = CONTENT_PATH / 'character_birthdays.json'
 TIER_CODES = ('S', 'A', 'B', 'C', 'D', 'UNRANKED')
 RANKED_TIER_CODES = TIER_CODES[:-1]
 AVAILABILITY_CODES = {'playable', 'upcoming', 'npc'}
@@ -14,7 +20,7 @@ LOCAL_IMAGE_PATTERN = re.compile(r'/media/tierlists/[a-f0-9]{32}\.(jpg|png|webp)
 REQUIRED_KEYS = {
     'id', 'name', 'game', 'region', 'element', 'gender', 'rarity', 'release', 'image',
 }
-OPTIONAL_KEYS = {'affiliations', 'availability'}
+OPTIONAL_KEYS = {'affiliations', 'availability', 'birthMonth', 'birthDay'}
 CATALOG_LOCK_ID = 741852963
 _sync_lock = threading.Lock()
 _synchronized = False
@@ -26,8 +32,17 @@ class TierListCatalogConflictError(ValueError):
 
 @lru_cache(maxsize=1)
 def _characters():
-    with CATALOG_PATH.open(encoding='utf-8') as file:
-        return tuple(json.load(file))
+    characters = []
+    for path in CATALOG_PATHS:
+        with path.open(encoding='utf-8') as file:
+            characters.extend(json.load(file))
+    return tuple(characters)
+
+
+@lru_cache(maxsize=1)
+def _birthdays():
+    with BIRTHDAYS_PATH.open(encoding='utf-8') as file:
+        return json.load(file)
 
 
 def _sync_bundled_characters():
@@ -40,17 +55,28 @@ def _sync_bundled_characters():
         from database.queries import db
 
         with db.transaction() as tx:
+            game_codes = {row['code'] for row in tx('SELECT code FROM games').all()}
             for position, character in enumerate(_characters()):
+                if character['game'] not in game_codes:
+                    continue
                 tx(
                     '''
-                    INSERT INTO tier_list_catalog_character (id, game_code, data, position)
-                    VALUES (%s, %s, %s::jsonb, %s)
+                    INSERT INTO character_catalog (id, game_code, name, image, data, position)
+                    VALUES (%s, %s, %s, %s, %s::jsonb, %s)
                     ON CONFLICT (id) DO NOTHING
                     ''',
                     (
-                        character['id'], character['game'],
+                        character['id'], character['game'], character['name'], character['image'],
                         json.dumps(character, ensure_ascii=False), position,
                     ),
+                ).close()
+            for character_id, birthday in _birthdays().items():
+                tx(
+                    '''
+                    UPDATE character_catalog SET birth_month = %s, birth_day = %s
+                    WHERE id = %s
+                    ''',
+                    (birthday['month'], birthday['day'], character_id),
                 ).close()
         _synchronized = True
 
@@ -60,6 +86,14 @@ def reset_tierlist_catalog_cache():
     _synchronized = False
 
 
+def _with_birthday(record):
+    character = dict(record['data'])
+    if record['birth_month'] is not None:
+        character['birthMonth'] = record['birth_month']
+        character['birthDay'] = record['birth_day']
+    return character
+
+
 def list_tierlist_characters(game_codes=()):
     _sync_bundled_characters()
     from database.queries import db
@@ -67,12 +101,12 @@ def list_tierlist_characters(game_codes=()):
     allowed = set(game_codes)
     rows = db(
         '''
-        SELECT data FROM tier_list_catalog_character
-        WHERE is_active ORDER BY position, id
+        SELECT data, birth_month, birth_day FROM character_catalog
+        WHERE is_active AND kind = 'game' ORDER BY position, id
         ''',
     ).all()
     return [
-        row['data'] for row in rows
+        _with_birthday(row) for row in rows
         if not allowed or row['data']['game'] in allowed
     ]
 
@@ -83,8 +117,8 @@ def get_tierlist_character_record(character_id):
 
     return db(
         '''
-        SELECT data, lock_version FROM tier_list_catalog_character
-        WHERE id = %s AND is_active
+        SELECT data, lock_version, birth_month, birth_day FROM character_catalog
+        WHERE id = %s AND is_active AND kind = 'game'
         ''',
         (character_id,),
     ).one()
@@ -92,7 +126,7 @@ def get_tierlist_character_record(character_id):
 
 def get_tierlist_character(character_id):
     record = get_tierlist_character_record(character_id)
-    return record['data'] if record else None
+    return _with_birthday(record) if record else None
 
 
 def get_tierlist_filter_options(game_codes=()):
@@ -173,6 +207,20 @@ def _validate_character(character, game_codes):
     availability = character.get('availability', 'playable')
     if availability not in AVAILABILITY_CODES:
         raise ValueError(f'{character_id}: неизвестный тип {availability}')
+    birth_month = character.get('birthMonth')
+    birth_day = character.get('birthDay')
+    if birth_month is None or birth_day is None:
+        if birth_month is not None or birth_day is not None:
+            raise ValueError(f'{character_id}: укажите месяц и день рождения вместе')
+    elif type(birth_month) is not int or type(birth_day) is not int:
+        raise ValueError(f'{character_id}: месяц и день рождения должны быть целыми числами')
+    else:
+        from datetime import date
+
+        try:
+            date(2000, birth_month, birth_day)
+        except ValueError as exc:
+            raise ValueError(f'{character_id}: некорректная дата рождения') from exc
     affiliations = character.get('affiliations', [])
     if not isinstance(affiliations, list):
         raise ValueError(f'{character_id}: affiliations должен быть массивом')
@@ -189,6 +237,9 @@ def _validate_character(character, game_codes):
     }
     if 'availability' in character:
         normalized['availability'] = availability
+    if birth_month is not None:
+        normalized['birthMonth'] = birth_month
+        normalized['birthDay'] = birth_day
     if affiliations or 'affiliations' in character:
         normalized['affiliations'] = [
             _metadata(affiliation, 'Фракция') for affiliation in affiliations
@@ -238,19 +289,20 @@ def save_tierlist_character(admin_tg_id, character_id, payload, version=None):
     with db.transaction() as tx:
         tx('SELECT pg_advisory_xact_lock(%s)', (CATALOG_LOCK_ID,)).close()
         if version is None:
-            if tx('SELECT 1 FROM tier_list_catalog_character WHERE id = %s', (character['id'],)).one():
+            if tx('SELECT 1 FROM character_catalog WHERE id = %s', (character['id'],)).one():
                 raise ValueError('Персонаж с таким ID уже существует')
             row = tx(
-                'SELECT COALESCE(MAX(position), -1) + 1 AS position FROM tier_list_catalog_character',
+                'SELECT COALESCE(MAX(position), -1) + 1 AS position FROM character_catalog',
             ).one()
             tx(
                 '''
-                INSERT INTO tier_list_catalog_character (
-                    id, game_code, data, position, updated_by
-                ) VALUES (%s, %s, %s::jsonb, %s, %s)
+                INSERT INTO character_catalog (
+                    id, game_code, name, image, birth_month, birth_day, data, position, updated_by
+                ) VALUES (%s, %s, %s, %s, %s, %s, %s::jsonb, %s, %s)
                 ''',
                 (
-                    character['id'], character['game'],
+                    character['id'], character['game'], character['name'], character['image'],
+                    character.get('birthMonth'), character.get('birthDay'),
                     json.dumps(character, ensure_ascii=False), row['position'], admin_tg_id,
                 ),
             ).close()
@@ -259,7 +311,7 @@ def save_tierlist_character(admin_tg_id, character_id, payload, version=None):
 
         current = tx(
             '''
-            SELECT lock_version FROM tier_list_catalog_character
+            SELECT lock_version FROM character_catalog
             WHERE id = %s AND is_active FOR UPDATE
             ''',
             (character_id,),
@@ -270,14 +322,16 @@ def save_tierlist_character(admin_tg_id, character_id, payload, version=None):
             raise TierListCatalogConflictError('Персонаж уже изменён в другой вкладке')
         tx(
             '''
-            UPDATE tier_list_catalog_character
-            SET game_code = %s, data = %s::jsonb, lock_version = lock_version + 1,
+            UPDATE character_catalog
+            SET game_code = %s, name = %s, image = %s, birth_month = %s, birth_day = %s,
+                data = %s::jsonb, lock_version = lock_version + 1,
                 updated_at = now(), updated_by = %s
             WHERE id = %s
             ''',
             (
-                character['game'], json.dumps(character, ensure_ascii=False),
-                admin_tg_id, character_id,
+                character['game'], character['name'], character['image'],
+                character.get('birthMonth'), character.get('birthDay'),
+                json.dumps(character, ensure_ascii=False), admin_tg_id, character_id,
             ),
         ).close()
         _audit(tx, admin_tg_id, 'update', character_id, {'game': character['game']})
@@ -291,34 +345,37 @@ def save_tierlist_catalog(admin_tg_id, payload, expected_version):
     with db.transaction() as tx:
         tx('SELECT pg_advisory_xact_lock(%s)', (CATALOG_LOCK_ID,)).close()
         rows = tx(
-            'SELECT data FROM tier_list_catalog_character WHERE is_active ORDER BY position, id',
+            "SELECT data, birth_month, birth_day FROM character_catalog WHERE is_active AND kind = 'game' ORDER BY position, id",
         ).all()
-        current = [row['data'] for row in rows]
+        current = [_with_birthday(row) for row in rows]
         if tierlist_catalog_version(current) != expected_version:
             raise TierListCatalogConflictError('Каталог уже изменён в другой вкладке')
         for position, character in enumerate(characters):
             tx(
                 '''
-                INSERT INTO tier_list_catalog_character (
-                    id, game_code, data, position, is_active, updated_by
-                ) VALUES (%s, %s, %s::jsonb, %s, TRUE, %s)
+                INSERT INTO character_catalog (
+                    id, game_code, name, image, birth_month, birth_day,
+                    data, position, is_active, updated_by
+                ) VALUES (%s, %s, %s, %s, %s, %s, %s::jsonb, %s, TRUE, %s)
                 ON CONFLICT (id) DO UPDATE SET
-                    game_code = EXCLUDED.game_code, data = EXCLUDED.data,
-                    position = EXCLUDED.position, is_active = TRUE,
-                    lock_version = tier_list_catalog_character.lock_version + 1,
+                    game_code = EXCLUDED.game_code, name = EXCLUDED.name, image = EXCLUDED.image,
+                    birth_month = EXCLUDED.birth_month, birth_day = EXCLUDED.birth_day,
+                    data = EXCLUDED.data, position = EXCLUDED.position, is_active = TRUE,
+                    lock_version = character_catalog.lock_version + 1,
                     updated_at = now(), updated_by = EXCLUDED.updated_by
                 ''',
                 (
-                    character['id'], character['game'],
+                    character['id'], character['game'], character['name'], character['image'],
+                    character.get('birthMonth'), character.get('birthDay'),
                     json.dumps(character, ensure_ascii=False), position, admin_tg_id,
                 ),
             ).close()
         ids = [character['id'] for character in characters]
         tx(
             '''
-            UPDATE tier_list_catalog_character SET is_active = FALSE,
+            UPDATE character_catalog SET is_active = FALSE,
                 lock_version = lock_version + 1, updated_at = now(), updated_by = %s
-            WHERE is_active AND id <> ALL(%s)
+            WHERE is_active AND kind = 'game' AND id <> ALL(%s)
             ''',
             (admin_tg_id, ids),
         ).close()
@@ -333,7 +390,7 @@ def delete_tierlist_character(admin_tg_id, character_id):
         tx('SELECT pg_advisory_xact_lock(%s)', (CATALOG_LOCK_ID,)).close()
         row = tx(
             '''
-            UPDATE tier_list_catalog_character
+            UPDATE character_catalog
             SET is_active = FALSE, lock_version = lock_version + 1,
                 updated_at = now(), updated_by = %s
             WHERE id = %s AND is_active

@@ -40,3 +40,6 @@ class PostgresTestCase(unittest.IsolatedAsyncioTestCase):
         queries.db(
             "UPDATE wish_reward_rules SET is_active = FALSE WHERE code = 'first_ten_five_star'"
         ).close()
+        from services.tierlist_catalog import reset_tierlist_catalog_cache
+
+        reset_tierlist_catalog_cache()

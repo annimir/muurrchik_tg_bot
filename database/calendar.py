@@ -95,14 +95,9 @@ def list_player_birthdays():
 
 
 def list_character_birthdays():
-    return db(
-        '''
-        SELECT c.id, c.name, c.birth_date, u.id AS owner_id, u.tag AS owner_tag
-        FROM character c JOIN users u ON u.id = c.owner_user_id
-        WHERE c.birth_date IS NOT NULL AND u.left_at IS NULL
-        ORDER BY c.name
-        '''
-    ).all()
+    from services.character_catalog import list_character_birthdays as list_catalog_birthdays
+
+    return list_catalog_birthdays()
 
 
 def create_calendar_event(

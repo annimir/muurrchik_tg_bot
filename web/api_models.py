@@ -18,6 +18,7 @@ class MediaItem(BaseModel):
     tags: list[str]
     publishedAt: str
     sourceUrl: str | None = None
+    gameCodes: list[str] = []
 
 
 class MediaPage(BaseModel):
@@ -42,6 +43,11 @@ class PlayerCharacter(BaseModel):
     portrait: str | None = None
     description: str | None = None
     primary: bool | None = None
+    catalogId: str | None = None
+    gameCode: str | None = None
+    gameName: str | None = None
+    birthMonth: int | None = None
+    birthDay: int | None = None
 
 
 class PlayerSummary(BaseModel):
@@ -71,6 +77,7 @@ class Tag(BaseModel):
     id: int
     name: str
     aliases: list[str] = []
+    characterIds: list[str] = []
 
 
 class Game(BaseModel):
@@ -87,6 +94,11 @@ class CharacterOwner(BaseModel):
 class Character(BaseModel):
     id: int
     name: str
+    catalogId: str | None = None
+    gameCode: str | None = None
+    gameName: str | None = None
+    birthMonth: int | None = None
+    birthDay: int | None = None
     birthDate: str | None = None
     photo: str | None = None
     description: str | None = None
@@ -115,6 +127,8 @@ class TierListCatalogCharacter(BaseModel):
     id: str
     name: str
     game: str
+    birthMonth: int | None = None
+    birthDay: int | None = None
     region: CatalogMetadata
     element: CatalogMetadata
     gender: CatalogMetadata
@@ -123,6 +137,11 @@ class TierListCatalogCharacter(BaseModel):
     image: str
     availability: str = 'playable'
     affiliations: list[CatalogMetadata] = []
+
+
+class CanonicalCharacter(TierListCatalogCharacter):
+    owners: list[CharacterOwner] = []
+    tags: list[Tag] = []
 
 
 class TierListSummary(BaseModel):

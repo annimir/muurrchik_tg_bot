@@ -43,6 +43,7 @@ def _media_item(row):
         'tags': [tag['name'] for tag in row['tag_items']],
         'publishedAt': row['used_at'].date().isoformat(),
         'sourceUrl': row['media_url'] if kind == 'link' else file_url if kind == 'video' else None,
+        'gameCodes': row.get('game_codes', []),
     }
 
 
@@ -79,6 +80,8 @@ def _player_rows(user_id=None):
                 SELECT json_agg(character_item ORDER BY character_item.is_primary DESC, character_item.name)
                 FROM (
                     SELECT c.id, c.name, c.description, c.is_primary, p.name AS position_name,
+                        cc.id AS "catalogId", cc.game_code AS "gameCode", g.name AS "gameName",
+                        cc.image AS "catalogImage", cc.birth_month AS "birthMonth", cc.birth_day AS "birthDay",
                         (SELECT STRING_AGG(DISTINCT aff.name, ', ' ORDER BY aff.name)
                          FROM affiliations aff
                          WHERE aff.id = c.affiliation_id OR EXISTS (
@@ -87,6 +90,8 @@ def _player_rows(user_id=None):
                          )) AS affiliation_name
                     FROM character c
                     LEFT JOIN positions p ON p.id = c.position_id
+                    LEFT JOIN character_catalog cc ON cc.id = c.catalog_id
+                    LEFT JOIN games g ON g.code = cc.game_code
                     WHERE c.owner_user_id = u.id
                 ) character_item
             ), '[]'::json) AS characters
@@ -107,6 +112,11 @@ def _player_summary(row):
             character['position_name'] or character['affiliation_name'] or character['description']
         ),
         'primary': character['is_primary'],
+        'catalogId': character.get('catalogId'),
+        'gameCode': character.get('gameCode'),
+        'gameName': character.get('gameName'),
+        'birthMonth': character.get('birthMonth'),
+        'birthDay': character.get('birthDay'),
     } for character in row['characters']]
     return {
         'slug': str(row['id']),
@@ -114,7 +124,10 @@ def _player_summary(row):
         'avatar': _site_url(f'/media/users/{row["id"]}/avatar'),
         'role': row['titles'][0] if row['titles'] else row['chat_position'],
         'games': row['games'],
-        'characters': characters,
+        'characters': [{
+            **character,
+            'portrait': _site_url(character['catalogImage']) if character.get('catalogImage') else character['portrait'],
+        } for character in characters],
     }
 
 
@@ -154,13 +167,15 @@ def _page(items, total, page):
 
 @router.get('/media', response_model=MediaPage, response_model_exclude_none=True, summary='Материалы галереи')
 def api_media(
-    kind: str = '', tag: str = '', sort: str = 'newest',
+    kind: str = '', tag: str = '', sort: str = 'newest', game: str = '',
     date_from: str = '', date_to: str = '', page: int = Query(1, ge=1),
 ):
     if kind and kind not in {'photo', 'video', 'link'}:
         raise HTTPException(status_code=400, detail='Неизвестный тип медиа')
     if sort not in {'newest', 'oldest'}:
         raise HTTPException(status_code=400, detail='Неизвестная сортировка')
+    if game and not db('SELECT 1 FROM games WHERE code = %s', (game,)).one():
+        raise HTTPException(status_code=400, detail='Игра не найдена')
     selected_tag_id = _tag_id(tag)
     if selected_tag_id is False:
         return _page([], 0, page)
@@ -170,11 +185,11 @@ def api_media(
         rows = list_media(
             tag_ids=tag_ids, kinds=kinds, sort=sort, limit=PAGE_SIZE,
             offset=(page - 1) * PAGE_SIZE,
-            date_from=_optional_date(date_from), date_to=_optional_date(date_to),
+            date_from=_optional_date(date_from), date_to=_optional_date(date_to), game_code=game,
         )
         total = count_media(
             tag_ids=tag_ids, kinds=kinds,
-            date_from=_optional_date(date_from), date_to=_optional_date(date_to),
+            date_from=_optional_date(date_from), date_to=_optional_date(date_to), game_code=game,
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc

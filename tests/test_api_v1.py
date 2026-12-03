@@ -137,10 +137,12 @@ class PublicApiTests(PostgresTestCase):
         self.assertEqual(response.headers['access-control-allow-origin'], 'https://next.murrlestia.ru')
         schema = response.json()
         self.assertEqual(schema['info']['title'], 'P.A.I.M.O.N. — архив сообщества')
+        self.assertEqual(schema['info']['version'], '0.4.0')
         self.assertEqual(set(schema['paths']), {
             '/api/v1/media', '/api/v1/media/{usage_id}', '/api/v1/news',
             '/api/v1/players', '/api/v1/players/{slug}',
             '/api/v1/characters', '/api/v1/characters/{character_id}',
+            '/api/v1/character-catalog', '/api/v1/character-catalog/{character_id}',
             '/api/v1/tierlists', '/api/v1/tierlists/catalog', '/api/v1/tierlists/{tier_list_id}',
             '/api/v1/calendar/events', '/api/v1/calendar/feeds/{game}',
             '/api/v1/calendar/news/{game}/{category}', '/api/v1/calendar/versions/{code}',

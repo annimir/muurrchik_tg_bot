@@ -1,0 +1,1367 @@
+[
+  {
+    "id": "zzz-1011",
+    "name": "Энби",
+    "game": "zzz",
+    "region": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "element": {
+      "id": "electric",
+      "name": "Электро"
+    },
+    "gender": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "rarity": 4,
+    "release": null,
+    "image": "/static/tierlists/zzz/IconRole01.webp",
+    "availability": "playable"
+  },
+  {
+    "id": "zzz-1021",
+    "name": "Нэкомата",
+    "game": "zzz",
+    "region": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "element": {
+      "id": "physical",
+      "name": "Физический"
+    },
+    "gender": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "rarity": 5,
+    "release": null,
+    "image": "/static/tierlists/zzz/IconRole11.webp",
+    "availability": "playable"
+  },
+  {
+    "id": "zzz-1031",
+    "name": "Николь",
+    "game": "zzz",
+    "region": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "element": {
+      "id": "ether",
+      "name": "Эфир"
+    },
+    "gender": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "rarity": 4,
+    "release": null,
+    "image": "/static/tierlists/zzz/IconRole12.webp",
+    "availability": "playable"
+  },
+  {
+    "id": "zzz-1041",
+    "name": "Солдат 11",
+    "game": "zzz",
+    "region": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "element": {
+      "id": "fire",
+      "name": "Огонь"
+    },
+    "gender": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "rarity": 5,
+    "release": null,
+    "image": "/static/tierlists/zzz/IconRole05.webp",
+    "availability": "playable"
+  },
+  {
+    "id": "zzz-1051",
+    "name": "Йидхари",
+    "game": "zzz",
+    "region": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "element": {
+      "id": "ice",
+      "name": "Лёд"
+    },
+    "gender": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "rarity": 5,
+    "release": null,
+    "image": "/static/tierlists/zzz/IconRole52.webp",
+    "availability": "playable"
+  },
+  {
+    "id": "zzz-1061",
+    "name": "Корин",
+    "game": "zzz",
+    "region": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "element": {
+      "id": "physical",
+      "name": "Физический"
+    },
+    "gender": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "rarity": 4,
+    "release": null,
+    "image": "/static/tierlists/zzz/IconRole09.webp",
+    "availability": "playable"
+  },
+  {
+    "id": "zzz-1071",
+    "name": "Цезарь",
+    "game": "zzz",
+    "region": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "element": {
+      "id": "physical",
+      "name": "Физический"
+    },
+    "gender": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "rarity": 5,
+    "release": null,
+    "image": "/static/tierlists/zzz/IconRole25.webp",
+    "availability": "playable"
+  },
+  {
+    "id": "zzz-1081",
+    "name": "Билли",
+    "game": "zzz",
+    "region": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "element": {
+      "id": "physical",
+      "name": "Физический"
+    },
+    "gender": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "rarity": 4,
+    "release": null,
+    "image": "/static/tierlists/zzz/IconRole10.webp",
+    "availability": "playable"
+  },
+  {
+    "id": "zzz-1091",
+    "name": "Мияби",
+    "game": "zzz",
+    "region": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "element": {
+      "id": "fire-frost",
+      "name": "Огненный иней"
+    },
+    "gender": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "rarity": 5,
+    "release": null,
+    "image": "/static/tierlists/zzz/IconRole13.webp",
+    "availability": "playable"
+  },
+  {
+    "id": "zzz-1101",
+    "name": "Коляда",
+    "game": "zzz",
+    "region": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "element": {
+      "id": "fire",
+      "name": "Огонь"
+    },
+    "gender": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "rarity": 5,
+    "release": null,
+    "image": "/static/tierlists/zzz/IconRole14.webp",
+    "availability": "playable"
+  },
+  {
+    "id": "zzz-1111",
+    "name": "Антон",
+    "game": "zzz",
+    "region": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "element": {
+      "id": "electric",
+      "name": "Электро"
+    },
+    "gender": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "rarity": 4,
+    "release": null,
+    "image": "/static/tierlists/zzz/IconRole15.webp",
+    "availability": "playable"
+  },
+  {
+    "id": "zzz-1121",
+    "name": "Бен",
+    "game": "zzz",
+    "region": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "element": {
+      "id": "fire",
+      "name": "Огонь"
+    },
+    "gender": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "rarity": 4,
+    "release": null,
+    "image": "/static/tierlists/zzz/IconRole16.webp",
+    "availability": "playable"
+  },
+  {
+    "id": "zzz-1131",
+    "name": "Сокаку",
+    "game": "zzz",
+    "region": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "element": {
+      "id": "ice",
+      "name": "Лёд"
+    },
+    "gender": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "rarity": 4,
+    "release": null,
+    "image": "/static/tierlists/zzz/IconRole17.webp",
+    "availability": "playable"
+  },
+  {
+    "id": "zzz-1141",
+    "name": "Ликаон",
+    "game": "zzz",
+    "region": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "element": {
+      "id": "ice",
+      "name": "Лёд"
+    },
+    "gender": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "rarity": 5,
+    "release": null,
+    "image": "/static/tierlists/zzz/IconRole18.webp",
+    "availability": "playable"
+  },
+  {
+    "id": "zzz-1151",
+    "name": "Люси",
+    "game": "zzz",
+    "region": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "element": {
+      "id": "fire",
+      "name": "Огонь"
+    },
+    "gender": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "rarity": 4,
+    "release": null,
+    "image": "/static/tierlists/zzz/IconRole27.webp",
+    "availability": "playable"
+  },
+  {
+    "id": "zzz-1161",
+    "name": "Лайтер",
+    "game": "zzz",
+    "region": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "element": {
+      "id": "fire",
+      "name": "Огонь"
+    },
+    "gender": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "rarity": 5,
+    "release": null,
+    "image": "/static/tierlists/zzz/IconRole26.webp",
+    "availability": "playable"
+  },
+  {
+    "id": "zzz-1171",
+    "name": "Бёрнис",
+    "game": "zzz",
+    "region": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "element": {
+      "id": "fire",
+      "name": "Огонь"
+    },
+    "gender": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "rarity": 5,
+    "release": null,
+    "image": "/static/tierlists/zzz/IconRole32.webp",
+    "availability": "playable"
+  },
+  {
+    "id": "zzz-1181",
+    "name": "Грейс",
+    "game": "zzz",
+    "region": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "element": {
+      "id": "electric",
+      "name": "Электро"
+    },
+    "gender": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "rarity": 5,
+    "release": null,
+    "image": "/static/tierlists/zzz/IconRole20.webp",
+    "availability": "playable"
+  },
+  {
+    "id": "zzz-1191",
+    "name": "Эллен",
+    "game": "zzz",
+    "region": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "element": {
+      "id": "ice",
+      "name": "Лёд"
+    },
+    "gender": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "rarity": 5,
+    "release": null,
+    "image": "/static/tierlists/zzz/IconRole21.webp",
+    "availability": "playable"
+  },
+  {
+    "id": "zzz-1201",
+    "name": "Харумаса",
+    "game": "zzz",
+    "region": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "element": {
+      "id": "electric",
+      "name": "Электро"
+    },
+    "gender": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "rarity": 5,
+    "release": null,
+    "image": "/static/tierlists/zzz/IconRole35.webp",
+    "availability": "playable"
+  },
+  {
+    "id": "zzz-1211",
+    "name": "Рина",
+    "game": "zzz",
+    "region": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "element": {
+      "id": "electric",
+      "name": "Электро"
+    },
+    "gender": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "rarity": 5,
+    "release": null,
+    "image": "/static/tierlists/zzz/IconRole22.webp",
+    "availability": "playable"
+  },
+  {
+    "id": "zzz-1221",
+    "name": "Янаги",
+    "game": "zzz",
+    "region": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "element": {
+      "id": "electric",
+      "name": "Электро"
+    },
+    "gender": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "rarity": 5,
+    "release": null,
+    "image": "/static/tierlists/zzz/IconRole31.webp",
+    "availability": "playable"
+  },
+  {
+    "id": "zzz-1241",
+    "name": "Чжу Юань",
+    "game": "zzz",
+    "region": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "element": {
+      "id": "ether",
+      "name": "Эфир"
+    },
+    "gender": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "rarity": 5,
+    "release": null,
+    "image": "/static/tierlists/zzz/IconRole23.webp",
+    "availability": "playable"
+  },
+  {
+    "id": "zzz-1251",
+    "name": "Цинъи",
+    "game": "zzz",
+    "region": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "element": {
+      "id": "electric",
+      "name": "Электро"
+    },
+    "gender": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "rarity": 5,
+    "release": null,
+    "image": "/static/tierlists/zzz/IconRole29.webp",
+    "availability": "playable"
+  },
+  {
+    "id": "zzz-1261",
+    "name": "Джейн",
+    "game": "zzz",
+    "region": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "element": {
+      "id": "physical",
+      "name": "Физический"
+    },
+    "gender": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "rarity": 5,
+    "release": null,
+    "image": "/static/tierlists/zzz/IconRole24.webp",
+    "availability": "playable"
+  },
+  {
+    "id": "zzz-1271",
+    "name": "Сет",
+    "game": "zzz",
+    "region": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "element": {
+      "id": "electric",
+      "name": "Электро"
+    },
+    "gender": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "rarity": 4,
+    "release": null,
+    "image": "/static/tierlists/zzz/IconRole30.webp",
+    "availability": "playable"
+  },
+  {
+    "id": "zzz-1281",
+    "name": "Пайпер",
+    "game": "zzz",
+    "region": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "element": {
+      "id": "physical",
+      "name": "Физический"
+    },
+    "gender": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "rarity": 4,
+    "release": null,
+    "image": "/static/tierlists/zzz/IconRole28.webp",
+    "availability": "playable"
+  },
+  {
+    "id": "zzz-1291",
+    "name": "Хуго",
+    "game": "zzz",
+    "region": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "element": {
+      "id": "ice",
+      "name": "Лёд"
+    },
+    "gender": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "rarity": 5,
+    "release": null,
+    "image": "/static/tierlists/zzz/IconRole42.webp",
+    "availability": "playable"
+  },
+  {
+    "id": "zzz-1301",
+    "name": "Орфея и Магус",
+    "game": "zzz",
+    "region": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "element": {
+      "id": "fire",
+      "name": "Огонь"
+    },
+    "gender": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "rarity": 5,
+    "release": null,
+    "image": "/static/tierlists/zzz/IconRole49.webp",
+    "availability": "playable"
+  },
+  {
+    "id": "zzz-1311",
+    "name": "Астра Яо",
+    "game": "zzz",
+    "region": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "element": {
+      "id": "ether",
+      "name": "Эфир"
+    },
+    "gender": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "rarity": 5,
+    "release": null,
+    "image": "/static/tierlists/zzz/IconRole36.webp",
+    "availability": "playable"
+  },
+  {
+    "id": "zzz-1321",
+    "name": "Эвелин",
+    "game": "zzz",
+    "region": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "element": {
+      "id": "fire",
+      "name": "Огонь"
+    },
+    "gender": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "rarity": 5,
+    "release": null,
+    "image": "/static/tierlists/zzz/IconRole37.webp",
+    "availability": "playable"
+  },
+  {
+    "id": "zzz-1331",
+    "name": "Вивиан",
+    "game": "zzz",
+    "region": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "element": {
+      "id": "ether",
+      "name": "Эфир"
+    },
+    "gender": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "rarity": 5,
+    "release": null,
+    "image": "/static/tierlists/zzz/IconRole41.webp",
+    "availability": "playable"
+  },
+  {
+    "id": "zzz-1341",
+    "name": "Чжао",
+    "game": "zzz",
+    "region": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "element": {
+      "id": "ice",
+      "name": "Лёд"
+    },
+    "gender": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "rarity": 5,
+    "release": null,
+    "image": "/static/tierlists/zzz/IconRole56.webp",
+    "availability": "playable"
+  },
+  {
+    "id": "zzz-1351",
+    "name": "Пульхра",
+    "game": "zzz",
+    "region": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "element": {
+      "id": "physical",
+      "name": "Физический"
+    },
+    "gender": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "rarity": 4,
+    "release": null,
+    "image": "/static/tierlists/zzz/IconRole38.webp",
+    "availability": "playable"
+  },
+  {
+    "id": "zzz-1361",
+    "name": "Гашетка",
+    "game": "zzz",
+    "region": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "element": {
+      "id": "electric",
+      "name": "Электро"
+    },
+    "gender": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "rarity": 5,
+    "release": null,
+    "image": "/static/tierlists/zzz/IconRole39.webp",
+    "availability": "playable"
+  },
+  {
+    "id": "zzz-1371",
+    "name": "Исюань",
+    "game": "zzz",
+    "region": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "element": {
+      "id": "auric-ether",
+      "name": "Ауриковый эфир"
+    },
+    "gender": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "rarity": 5,
+    "release": null,
+    "image": "/static/tierlists/zzz/IconRole44.webp",
+    "availability": "playable"
+  },
+  {
+    "id": "zzz-1381",
+    "name": "Солдат 0 Энби",
+    "game": "zzz",
+    "region": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "element": {
+      "id": "electric",
+      "name": "Электро"
+    },
+    "gender": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "rarity": 5,
+    "release": null,
+    "image": "/static/tierlists/zzz/IconRole40.webp",
+    "availability": "playable"
+  },
+  {
+    "id": "zzz-1391",
+    "name": "Цзюй Фуфу",
+    "game": "zzz",
+    "region": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "element": {
+      "id": "fire",
+      "name": "Огонь"
+    },
+    "gender": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "rarity": 5,
+    "release": null,
+    "image": "/static/tierlists/zzz/IconRole43.webp",
+    "availability": "playable"
+  },
+  {
+    "id": "zzz-1401",
+    "name": "Элис",
+    "game": "zzz",
+    "region": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "element": {
+      "id": "physical",
+      "name": "Физический"
+    },
+    "gender": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "rarity": 5,
+    "release": null,
+    "image": "/static/tierlists/zzz/IconRole46.webp",
+    "availability": "playable"
+  },
+  {
+    "id": "zzz-1411",
+    "name": "Юдзуха",
+    "game": "zzz",
+    "region": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "element": {
+      "id": "physical",
+      "name": "Физический"
+    },
+    "gender": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "rarity": 5,
+    "release": null,
+    "image": "/static/tierlists/zzz/IconRole47.webp",
+    "availability": "playable"
+  },
+  {
+    "id": "zzz-1421",
+    "name": "Пань Иньху",
+    "game": "zzz",
+    "region": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "element": {
+      "id": "physical",
+      "name": "Физический"
+    },
+    "gender": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "rarity": 4,
+    "release": null,
+    "image": "/static/tierlists/zzz/IconRole45.webp",
+    "availability": "playable"
+  },
+  {
+    "id": "zzz-1431",
+    "name": "Е Шуньгуан",
+    "game": "zzz",
+    "region": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "element": {
+      "id": "physical",
+      "name": "Физический"
+    },
+    "gender": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "rarity": 5,
+    "release": null,
+    "image": "/static/tierlists/zzz/IconRole55.webp",
+    "availability": "playable"
+  },
+  {
+    "id": "zzz-1441",
+    "name": "Манато",
+    "game": "zzz",
+    "region": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "element": {
+      "id": "fire",
+      "name": "Огонь"
+    },
+    "gender": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "rarity": 4,
+    "release": null,
+    "image": "/static/tierlists/zzz/IconRole51.webp",
+    "availability": "playable"
+  },
+  {
+    "id": "zzz-1451",
+    "name": "Люсия",
+    "game": "zzz",
+    "region": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "element": {
+      "id": "ether",
+      "name": "Эфир"
+    },
+    "gender": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "rarity": 5,
+    "release": null,
+    "image": "/static/tierlists/zzz/IconRole50.webp",
+    "availability": "playable"
+  },
+  {
+    "id": "zzz-1461",
+    "name": "Сид",
+    "game": "zzz",
+    "region": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "element": {
+      "id": "electric",
+      "name": "Электро"
+    },
+    "gender": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "rarity": 5,
+    "release": null,
+    "image": "/static/tierlists/zzz/IconRole48.webp",
+    "availability": "playable"
+  },
+  {
+    "id": "zzz-1471",
+    "name": "Баньюэ",
+    "game": "zzz",
+    "region": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "element": {
+      "id": "fire",
+      "name": "Огонь"
+    },
+    "gender": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "rarity": 5,
+    "release": null,
+    "image": "/static/tierlists/zzz/IconRole53.webp",
+    "availability": "playable"
+  },
+  {
+    "id": "zzz-1481",
+    "name": "Диалинь",
+    "game": "zzz",
+    "region": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "element": {
+      "id": "physical",
+      "name": "Физический"
+    },
+    "gender": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "rarity": 5,
+    "release": null,
+    "image": "/static/tierlists/zzz/IconRole54.webp",
+    "availability": "playable"
+  },
+  {
+    "id": "zzz-1491",
+    "name": "Санна",
+    "game": "zzz",
+    "region": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "element": {
+      "id": "physical",
+      "name": "Физический"
+    },
+    "gender": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "rarity": 5,
+    "release": null,
+    "image": "/static/tierlists/zzz/IconRole58.webp",
+    "availability": "playable"
+  },
+  {
+    "id": "zzz-1501",
+    "name": "Ария",
+    "game": "zzz",
+    "region": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "element": {
+      "id": "ether",
+      "name": "Эфир"
+    },
+    "gender": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "rarity": 5,
+    "release": null,
+    "image": "/static/tierlists/zzz/IconRole57.webp",
+    "availability": "playable"
+  },
+  {
+    "id": "zzz-1511",
+    "name": "Наньгун Юй",
+    "game": "zzz",
+    "region": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "element": {
+      "id": "ether",
+      "name": "Эфир"
+    },
+    "gender": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "rarity": 5,
+    "release": null,
+    "image": "/static/tierlists/zzz/IconRole59.webp",
+    "availability": "playable"
+  },
+  {
+    "id": "zzz-1521",
+    "name": "Циссия",
+    "game": "zzz",
+    "region": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "element": {
+      "id": "electric",
+      "name": "Электро"
+    },
+    "gender": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "rarity": 5,
+    "release": null,
+    "image": "/static/tierlists/zzz/IconRole60.webp",
+    "availability": "playable"
+  },
+  {
+    "id": "zzz-1531",
+    "name": "Звёздный Билли",
+    "game": "zzz",
+    "region": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "element": {
+      "id": "physical",
+      "name": "Физический"
+    },
+    "gender": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "rarity": 5,
+    "release": null,
+    "image": "/static/tierlists/zzz/IconRole62.webp",
+    "availability": "playable"
+  },
+  {
+    "id": "zzz-1541",
+    "name": "Промея",
+    "game": "zzz",
+    "region": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "element": {
+      "id": "ice",
+      "name": "Лёд"
+    },
+    "gender": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "rarity": 5,
+    "release": null,
+    "image": "/static/tierlists/zzz/IconRole61.webp",
+    "availability": "playable"
+  },
+  {
+    "id": "zzz-1551",
+    "name": "Пироис",
+    "game": "zzz",
+    "region": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "element": {
+      "id": "ether",
+      "name": "Эфир"
+    },
+    "gender": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "rarity": 5,
+    "release": null,
+    "image": "/static/tierlists/zzz/IconRole63.webp",
+    "availability": "playable"
+  },
+  {
+    "id": "zzz-1561",
+    "name": "Велина",
+    "game": "zzz",
+    "region": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "element": {
+      "id": "wind",
+      "name": "Ветер"
+    },
+    "gender": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "rarity": 5,
+    "release": null,
+    "image": "/static/tierlists/zzz/IconRole64.webp",
+    "availability": "playable"
+  },
+  {
+    "id": "zzz-1571",
+    "name": "Норма",
+    "game": "zzz",
+    "region": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "element": {
+      "id": "fire",
+      "name": "Огонь"
+    },
+    "gender": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "rarity": 5,
+    "release": null,
+    "image": "/static/tierlists/zzz/IconRole65.webp",
+    "availability": "playable"
+  },
+  {
+    "id": "zzz-1581",
+    "name": "Ремиэлла",
+    "game": "zzz",
+    "region": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "element": {
+      "id": "lumen",
+      "name": "Люмен"
+    },
+    "gender": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "rarity": 5,
+    "release": null,
+    "image": "/static/tierlists/zzz/IconRole67.webp",
+    "availability": "playable"
+  },
+  {
+    "id": "zzz-1591",
+    "name": "Сигрид",
+    "game": "zzz",
+    "region": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "element": {
+      "id": "ice",
+      "name": "Лёд"
+    },
+    "gender": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "rarity": 5,
+    "release": null,
+    "image": "/static/tierlists/zzz/IconRole66.webp",
+    "availability": "playable"
+  },
+  {
+    "id": "zzz-1601",
+    "name": "Рассвет",
+    "game": "zzz",
+    "region": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "element": {
+      "id": "genesis-flare",
+      "name": "Вспышка бытия"
+    },
+    "gender": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "rarity": 5,
+    "release": null,
+    "image": "/static/tierlists/zzz/IconRole1601.webp",
+    "availability": "playable"
+  },
+  {
+    "id": "zzz-1611",
+    "name": "Кларет",
+    "game": "zzz",
+    "region": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "element": {
+      "id": "electric",
+      "name": "Электро"
+    },
+    "gender": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "rarity": 5,
+    "release": null,
+    "image": "/static/tierlists/zzz/IconRole1611.webp",
+    "availability": "playable"
+  },
+  {
+    "id": "zzz-1621",
+    "name": "Рокси",
+    "game": "zzz",
+    "region": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "element": {
+      "id": "wind",
+      "name": "Ветер"
+    },
+    "gender": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "rarity": 5,
+    "release": null,
+    "image": "/static/tierlists/zzz/IconRole68.webp",
+    "availability": "playable"
+  },
+  {
+    "id": "zzz-1631",
+    "name": "Севериан",
+    "game": "zzz",
+    "region": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "element": {
+      "id": "wind",
+      "name": "Ветер"
+    },
+    "gender": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "rarity": 5,
+    "release": null,
+    "image": "/static/tierlists/zzz/IconRole1631.webp",
+    "availability": "playable"
+  },
+  {
+    "id": "zzz-1641",
+    "name": "Феникс",
+    "game": "zzz",
+    "region": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "element": {
+      "id": "fire",
+      "name": "Огонь"
+    },
+    "gender": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "rarity": 5,
+    "release": null,
+    "image": "/static/tierlists/zzz/IconRole1641.webp",
+    "availability": "playable"
+  },
+  {
+    "id": "zzz-1651",
+    "name": "Кафка",
+    "game": "zzz",
+    "region": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "element": {
+      "id": "electric",
+      "name": "Электро"
+    },
+    "gender": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "rarity": 5,
+    "release": null,
+    "image": "/static/tierlists/zzz/IconRole1651.webp",
+    "availability": "playable"
+  },
+  {
+    "id": "zzz-1661",
+    "name": "Зарянка",
+    "game": "zzz",
+    "region": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "element": {
+      "id": "ether",
+      "name": "Эфир"
+    },
+    "gender": {
+      "id": "unknown",
+      "name": "Неизвестно"
+    },
+    "rarity": 5,
+    "release": null,
+    "image": "/static/tierlists/zzz/IconRole1661.webp",
+    "availability": "playable"
+  }
+]

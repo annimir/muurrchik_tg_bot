@@ -26,7 +26,9 @@ def get_public_stats():
 def list_active_tags():
     return db(
         '''
-        SELECT id, name FROM tag
+        SELECT id, name, COALESCE((
+            SELECT array_agg(tc.character_id) FROM tag_character tc WHERE tc.tag_id = tag.id
+        ), ARRAY[]::text[]) AS character_ids FROM tag
         WHERE status = 'ACTIVE'
         ORDER BY EXISTS (
             SELECT 1 FROM tag_usage tu
@@ -47,7 +49,9 @@ def search_active_tags(prefix):
     escaped_prefix = prefix.replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_')
     return db(
         '''
-        SELECT id, name FROM tag
+        SELECT id, name, COALESCE((
+            SELECT array_agg(tc.character_id) FROM tag_character tc WHERE tc.tag_id = tag.id
+        ), ARRAY[]::text[]) AS character_ids FROM tag
         WHERE status = 'ACTIVE' AND lower(name) LIKE lower(%s) || '%%' ESCAPE '\\'
         ORDER BY EXISTS (
             SELECT 1 FROM tag_usage tu
@@ -65,7 +69,7 @@ def search_active_tags(prefix):
 
 def _media_filter(
     tag_ids=None, kinds=None, public_only=True, date_from=None, date_to=None,
-    single_tag_only=False, author_tg_id=None, usage_id=None,
+    single_tag_only=False, author_tg_id=None, usage_id=None, game_code=None,
 ):
     where = ['(tu.media_file_id IS NOT NULL OR tu.media_url IS NOT NULL)']
     params = []
@@ -74,6 +78,16 @@ def _media_filter(
     if usage_id is not None:
         where.append('tu.id = %s')
         params.append(usage_id)
+    if game_code:
+        where.append('''EXISTS (
+            SELECT 1 FROM tag_usage game_tu
+            JOIN tag_character game_tc ON game_tc.tag_id = game_tu.tag_id
+            JOIN character_catalog game_cc ON game_cc.id = game_tc.character_id
+            WHERE game_cc.game_code = %s
+                AND COALESCE(game_tu.media_file_unique_id, game_tu.media_file_id, game_tu.media_url, game_tu.id::text)
+                    = COALESCE(tu.media_file_unique_id, tu.media_file_id, tu.media_url, tu.id::text)
+        )''')
+        params.append(game_code)
     if author_tg_id is not None:
         where.append('tu.author_tg_id = %s')
         params.append(author_tg_id)
@@ -107,11 +121,11 @@ def _media_filter(
 def list_media(
     tag_ids=None, kinds=None, sort=None, limit=24, offset=0,
     public_only=True, date_from=None, date_to=None, single_tag_only=False,
-    author_tg_id=None, usage_id=None,
+    author_tg_id=None, usage_id=None, game_code=None,
 ):
     where, params = _media_filter(
         tag_ids, kinds, public_only, date_from, date_to, single_tag_only,
-        author_tg_id, usage_id,
+        author_tg_id, usage_id, game_code,
     )
     sort_keys = [sort] if isinstance(sort, str) else list(sort or ['newest'])
     if not sort_keys:
@@ -139,7 +153,15 @@ def list_media(
                     WHERE COALESCE(tu2.media_file_unique_id, tu2.media_file_id, tu2.media_url, tu2.id::text) = media.media_key
                         AND {tag_visibility}
                 ) tag_item
-            ), json_build_array(json_build_object('id', media.tag_id, 'name', media.tag_name))) AS tag_items
+            ), json_build_array(json_build_object('id', media.tag_id, 'name', media.tag_name))) AS tag_items,
+            COALESCE((
+                SELECT array_agg(DISTINCT game_cc.game_code)
+                FROM tag_usage game_tu
+                JOIN tag_character game_tc ON game_tc.tag_id = game_tu.tag_id
+                JOIN character_catalog game_cc ON game_cc.id = game_tc.character_id
+                WHERE COALESCE(game_tu.media_file_unique_id, game_tu.media_file_id, game_tu.media_url, game_tu.id::text)
+                    = media.media_key AND game_cc.game_code IS NOT NULL
+            ), ARRAY[]::text[]) AS game_codes
         FROM (
             SELECT DISTINCT ON (COALESCE(tu.media_file_unique_id, tu.media_file_id, tu.media_url, tu.id::text))
                 tu.id, tu.media_type, tu.media_file_id, tu.media_file_unique_id, tu.media_url,
@@ -160,10 +182,11 @@ def list_media(
 
 def count_media(
     tag_ids=None, kinds=None, public_only=True, date_from=None, date_to=None,
-    single_tag_only=False,
+    single_tag_only=False, game_code=None,
 ):
     where, params = _media_filter(
         tag_ids, kinds, public_only, date_from, date_to, single_tag_only,
+        game_code=game_code,
     )
     query = f'''
         SELECT COUNT(*) AS cnt FROM (
@@ -290,7 +313,9 @@ def get_public_user_characters(user_id):
     return db(
         '''
         SELECT c.id, c.name, c.description, c.photo_file_id, c.photo_position_x, c.photo_position_y, c.is_primary,
-            c.birth_date, p.name AS position_name, (SELECT STRING_AGG(DISTINCT aff.name, ', ' ORDER BY aff.name)
+            c.birth_date, cc.id AS catalog_id, cc.game_code, g.name AS game_name,
+            cc.birth_month, cc.birth_day, cc.image AS catalog_image,
+            p.name AS position_name, (SELECT STRING_AGG(DISTINCT aff.name, ', ' ORDER BY aff.name)
              FROM affiliations aff
              WHERE aff.id = c.affiliation_id OR EXISTS (
                  SELECT 1 FROM character_affiliation ca
@@ -298,6 +323,8 @@ def get_public_user_characters(user_id):
              )) AS affiliation_name
         FROM character c
         LEFT JOIN positions p ON p.id = c.position_id
+        LEFT JOIN character_catalog cc ON cc.id = c.catalog_id
+        LEFT JOIN games g ON g.code = cc.game_code
         WHERE c.owner_user_id = %s
         ORDER BY c.is_primary DESC, c.name
         ''',
@@ -310,6 +337,8 @@ def list_characters(limit=30, offset=0):
         '''
         SELECT c.id, c.name, c.description, c.photo_file_id, c.photo_position_x, c.photo_position_y, c.is_primary,
             c.birth_date, c.wiki_url, u.id AS owner_id, u.tag AS owner_tag,
+            cc.id AS catalog_id, cc.game_code, g.name AS game_name,
+            cc.birth_month, cc.birth_day, cc.image AS catalog_image,
             p.name AS position_name, (SELECT STRING_AGG(DISTINCT aff.name, ', ' ORDER BY aff.name)
              FROM affiliations aff
              WHERE aff.id = c.affiliation_id OR EXISTS (
@@ -319,6 +348,8 @@ def list_characters(limit=30, offset=0):
         FROM character c
         JOIN users u ON u.id = c.owner_user_id AND u.left_at IS NULL
         LEFT JOIN positions p ON p.id = c.position_id
+        LEFT JOIN character_catalog cc ON cc.id = c.catalog_id
+        LEFT JOIN games g ON g.code = cc.game_code
         ORDER BY c.is_primary DESC, c.name
         LIMIT %s OFFSET %s
         ''',
@@ -339,7 +370,9 @@ def get_public_character(character_id):
     return db(
         '''
         SELECT c.*, u.id AS owner_id, u.tag AS owner_tag,
-            p.name AS position_name, (SELECT STRING_AGG(DISTINCT aff.name, ', ' ORDER BY aff.name)
+            cc.game_code, g.name AS game_name, cc.birth_month, cc.birth_day,
+            cc.image AS catalog_image, p.name AS position_name,
+            (SELECT STRING_AGG(DISTINCT aff.name, ', ' ORDER BY aff.name)
              FROM affiliations aff
              WHERE aff.id = c.affiliation_id OR EXISTS (
                  SELECT 1 FROM character_affiliation ca
@@ -348,6 +381,8 @@ def get_public_character(character_id):
         FROM character c
         JOIN users u ON u.id = c.owner_user_id AND u.left_at IS NULL
         LEFT JOIN positions p ON p.id = c.position_id
+        LEFT JOIN character_catalog cc ON cc.id = c.catalog_id
+        LEFT JOIN games g ON g.code = cc.game_code
         WHERE c.id = %s
         ''',
         (character_id,),
@@ -414,14 +449,12 @@ def list_admin_character_tag_links(search=''):
     rows = db(
         '''
         SELECT c.id, c.name, u.tag AS owner_tag,
-            (SELECT STRING_AGG(DISTINCT linked.name, ', ' ORDER BY linked.name)
-             FROM tag linked
-             LEFT JOIN tag_alias ta ON ta.tag_id = linked.id
-             WHERE linked.status = 'ACTIVE'
-                 AND (lower(linked.name) = lower(c.name) OR lower(ta.alias) = lower(c.name))
-            ) AS tag_names
+            STRING_AGG(DISTINCT linked.name, ', ' ORDER BY linked.name) AS tag_names
         FROM character c
         JOIN users u ON u.id = c.owner_user_id
+        LEFT JOIN tag_character tc ON tc.character_id = c.catalog_id
+        LEFT JOIN tag linked ON linked.id = tc.tag_id AND linked.status = 'ACTIVE'
+        GROUP BY c.id, u.tag
         ORDER BY lower(c.name)
         '''
     ).all()
@@ -463,13 +496,11 @@ def get_admin_tag_character_links(tag_id):
     return db(
         '''
         SELECT c.id, c.name, u.tag AS owner_tag, ta.id AS alias_id,
-            CASE WHEN lower(t.name) = lower(c.name) THEN 'tag' ELSE 'alias' END AS link_type
+            CASE WHEN tc.relation = 'main' THEN 'tag' ELSE 'alias' END AS link_type
         FROM tag t
-        JOIN character c ON lower(t.name) = lower(c.name) OR EXISTS (
-            SELECT 1 FROM tag_alias linked_alias
-            WHERE linked_alias.tag_id = t.id AND lower(linked_alias.alias) = lower(c.name)
-        )
-        LEFT JOIN tag_alias ta ON ta.tag_id = t.id AND lower(ta.alias) = lower(c.name)
+        JOIN tag_character tc ON tc.tag_id = t.id
+        JOIN character c ON c.catalog_id = tc.character_id
+        LEFT JOIN tag_alias ta ON ta.tag_id = t.id AND ta.catalog_id = tc.character_id
         JOIN users u ON u.id = c.owner_user_id
         WHERE t.id = %s
         ORDER BY lower(c.name)
@@ -509,7 +540,7 @@ def add_admin_tag_alias(admin_tg_id, tag_id, alias, character_id=None):
         if not tag or tag['status'] != 'ACTIVE':
             raise ValueError('Основной тег не найден или неактивен')
         if character_id is not None:
-            character = tx('SELECT id, name FROM character WHERE id = %s', (character_id,)).one()
+            character = tx('SELECT id, name, catalog_id FROM character WHERE id = %s', (character_id,)).one()
             if not character:
                 raise ValueError('Персонаж не найден')
             alias = character['name']
@@ -543,10 +574,32 @@ def add_admin_tag_alias(admin_tg_id, tag_id, alias, character_id=None):
                 if character:
                     relation += f'; у персонажа «{character["name"]}» уже есть одноимённый тег'
             raise ValueError(f'Имя «{alias}» уже используется: {relation}')
+        linked_catalog_id = character['catalog_id'] if character_id is not None else None
+        if linked_catalog_id is None:
+            linked = tx(
+                '''
+                SELECT id FROM character_catalog WHERE lower(name) = lower(%s)
+                ''',
+                (alias,),
+            ).all()
+            if len(linked) == 1:
+                linked_catalog_id = linked[0]['id']
         row = tx(
-            'INSERT INTO tag_alias (tag_id, alias) VALUES (%s, %s) RETURNING id',
-            (tag_id, alias),
+            'INSERT INTO tag_alias (tag_id, alias, catalog_id) VALUES (%s, %s, %s) RETURNING id',
+            (tag_id, alias, linked_catalog_id),
         ).one()
+        if linked_catalog_id:
+            tx(
+                '''
+                INSERT INTO tag_character (tag_id, character_id, relation)
+                VALUES (%s, %s, 'alias') ON CONFLICT DO NOTHING
+                ''',
+                (tag_id, linked_catalog_id),
+            ).close()
+        else:
+            from services.character_catalog import link_tag_to_catalog_by_name
+
+            link_tag_to_catalog_by_name(tag_id, alias, 'alias')
         _audit(tx, admin_tg_id, 'create', 'tag_alias', row['id'], {
             'tag_id': tag_id, 'alias': alias, 'character_id': character_id,
         })
@@ -556,11 +609,16 @@ def add_admin_tag_alias(admin_tg_id, tag_id, alias, character_id=None):
 def delete_admin_tag_alias(admin_tg_id, alias_id):
     with db.transaction() as tx:
         row = tx(
-            'DELETE FROM tag_alias WHERE id = %s RETURNING id, tag_id, alias',
+            'DELETE FROM tag_alias WHERE id = %s RETURNING id, tag_id, alias, catalog_id',
             (alias_id,),
         ).one()
         if not row:
             raise ValueError('Алиас не найден')
+        if row['catalog_id']:
+            tx(
+                "DELETE FROM tag_character WHERE tag_id = %s AND character_id = %s AND relation = 'alias'",
+                (row['tag_id'], row['catalog_id']),
+            ).close()
         _audit(tx, admin_tg_id, 'delete', 'tag_alias', alias_id, {
             'tag_id': row['tag_id'], 'alias': row['alias'],
         })
@@ -992,8 +1050,12 @@ def _validate_character_position(tx, position_id, character_id=None):
 
 def create_character(
     admin_tg_id, owner_user_id, name, birth_date=None, description=None, is_primary=False,
-    position_id=None, wiki_url=None, photo_file_id=None,
+    position_id=None, wiki_url=None, photo_file_id=None, catalog_id=None,
 ):
+    from services.character_catalog import resolve_catalog_for_character, sync_catalog_birthday
+
+    catalog_id = catalog_id or resolve_catalog_for_character(name)
+    sync_catalog_birthday(catalog_id, birth_date)
     with db.transaction() as tx:
         if not tx('SELECT 1 FROM users WHERE id = %s FOR UPDATE', (owner_user_id,)).one():
             raise ValueError('Игрок не найден')
@@ -1013,11 +1075,14 @@ def create_character(
             '''
             INSERT INTO character (
                 owner_user_id, name, birth_date, description, is_primary, position_id,
-                wiki_url, photo_file_id
+                wiki_url, photo_file_id, catalog_id
             )
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s) RETURNING id
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id
             ''',
-            (owner_user_id, name, birth_date, description, primary, position_id, wiki_url, photo_file_id),
+            (
+                owner_user_id, name, birth_date, description, primary, position_id,
+                wiki_url, photo_file_id, catalog_id,
+            ),
         ).one()
         _audit(tx, admin_tg_id, 'create', 'character', row['id'], {
             'owner_user_id': owner_user_id, 'name': name, 'position_id': position_id,
@@ -1057,7 +1122,7 @@ def get_admin_character(character_id):
 def update_character(
     admin_tg_id, character_id, name, birth_date=None, description=None, wiki_url=None,
     position_id=None, version=None, photo_file_id=_UNSET,
-    photo_position_x=50, photo_position_y=50,
+    photo_position_x=50, photo_position_y=50, catalog_id=None,
 ):
     with db.transaction() as tx:
         current = tx(
@@ -1076,19 +1141,22 @@ def update_character(
             raise ValueError('Персонаж с таким именем уже существует')
         _validate_character_position(tx, position_id, character_id)
         photo_assignment = '' if photo_file_id is _UNSET else ', photo_file_id = %s'
+        catalog_assignment = ', catalog_id = %s' if catalog_id else ''
         params = [
             name, birth_date, description, wiki_url, position_id,
             photo_position_x, photo_position_y,
         ]
         if photo_file_id is not _UNSET:
             params.append(photo_file_id)
+        if catalog_id:
+            params.append(catalog_id)
         params.append(character_id)
         tx(
             f'''
             UPDATE character
             SET name = %s, birth_date = %s, description = %s, wiki_url = %s, position_id = %s,
                 photo_position_x = %s, photo_position_y = %s,
-                lock_version = lock_version + 1{photo_assignment}
+                lock_version = lock_version + 1{photo_assignment}{catalog_assignment}
             WHERE id = %s
             ''',
             tuple(params),

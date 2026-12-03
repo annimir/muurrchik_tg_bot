@@ -206,6 +206,8 @@ charprimary_admin_done = 'charprimary.adminDone'
 
 charbday_congratulation_1 = 'charbday.congratulation1'
 charbday_congratulation_2 = 'charbday.congratulation2'
+charbday_congratulation_1_no_owner = 'charbday.congratulation1_no_owner'
+charbday_congratulation_2_no_owner = 'charbday.congratulation2_no_owner'
 
 cardreq_ask_bio = 'cardreq.askBio'
 cardreq_submitted = 'cardreq.submitted'

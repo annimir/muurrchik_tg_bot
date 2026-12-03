@@ -68,10 +68,14 @@ def _birthday_event(row, year, kind):
         url = f'/users/{row["id"]}'
         subtitle = 'Игрок'
     else:
-        day, month = row['birth_date'].day, row['birth_date'].month
+        day, month = row['birth_day'], row['birth_month']
         name = row['name']
-        url = f'/characters/{row["id"]}'
-        subtitle = f'Персонаж · {row["owner_tag"] or "Игрок"}'
+        owners = row['owners']
+        url = f'/characters/{owners[0]["characterId"]}' if owners else '/characters'
+        owner = owners[0] if owners else None
+        subtitle = row['game_name'] or 'Персонаж'
+        if owner:
+            subtitle += f' · {owner["ownerTag"] or "Игрок"}'
     occurrence = _birthday_date(year, day, month)
     return {
         'id': f'{kind}-{row["id"]}', 'kind': kind, 'title': name,
@@ -124,6 +128,8 @@ def build_calendar_page(year, month, game_code='', event_type='', today=None):
 
     for kind, rows in (('player_birthday', players), ('character_birthday', characters)):
         for row in rows:
+            if kind == 'character_birthday' and game_code and row['game_code'] != game_code:
+                continue
             item = _birthday_event(row, year, kind)
             if item['occurrence_date'].month != month:
                 continue

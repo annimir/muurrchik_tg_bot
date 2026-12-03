@@ -20,6 +20,9 @@ from database.wishes import (
 from database.wish_rewards import (
     list_wish_reward_grants, list_wish_reward_rules, update_wish_reward_rule,
 )
+from services.character_catalog import (
+    get_catalog_character, list_catalog_options, list_unlinked_player_characters,
+)
 from services.games import slugify_game_name
 from services.validation import MAX_NAME_LENGTH, MAX_TEXT_LENGTH
 from web.auth import (
@@ -650,6 +653,8 @@ def _characters_context(session, error=None):
     return {
         'characters': list_admin_characters(), 'users': list_admin_users(),
         'positions': get_all_positions(), 'csrf_token': session['csrf'],
+        'catalog_options': list_catalog_options(),
+        'unlinked_characters': list_unlinked_player_characters(),
         'active_page': 'admin_characters', 'error': error,
     }
 
@@ -666,6 +671,7 @@ async def create_character_action(
     request: Request,
     owner_user_id: int = Form(...),
     name: str = Form(...),
+    catalog_id: str = Form(''),
     birth_date: str = Form(''),
     description: str = Form(''),
     position_id: str = Form(''),
@@ -691,7 +697,7 @@ async def create_character_action(
         create_character(
             session['tg_id'], owner_user_id, name, _parse_character_birthday(birth_date),
             description or None, is_primary, _optional_position_id(position_id),
-            wiki_url or None, saved_photo,
+            wiki_url or None, saved_photo, catalog_id or None,
         )
     except ValueError as exc:
         if saved_photo:
@@ -725,6 +731,8 @@ async def assign_character_action(
 def _character_edit_context(session, character, error=None, birth_date_input=None):
     return {
         'character': character, 'positions': get_all_positions(), 'csrf_token': session['csrf'],
+        'catalog_options': list_catalog_options(),
+        'catalog': get_catalog_character(character['catalog_id']) if character['catalog_id'] else None,
         'active_page': 'admin_characters', 'error': error, 'birth_date_input': birth_date_input,
     }
 
@@ -745,7 +753,8 @@ async def update_character_action(
     request: Request,
     character_id: int,
     name: str = Form(...),
-    birth_date: str = Form(''),
+    catalog_id: str = Form(''),
+    birth_date: str | None = Form(None),
     description: str = Form(''),
     wiki_url: str = Form(''),
     position_id: str = Form(''),
@@ -784,9 +793,10 @@ async def update_character_action(
             saved_photo = await get_media_store().save_upload(photo)
             new_photo = saved_photo
         update_character(
-            session['tg_id'], character_id, name, _parse_character_birthday(birth_date),
+            session['tg_id'], character_id, name,
+            character['birth_date'] if birth_date is None else _parse_character_birthday(birth_date),
             description or None, wiki_url or None, parsed_position_id, version, new_photo,
-            photo_position_x, photo_position_y,
+            photo_position_x, photo_position_y, catalog_id or None,
         )
         if new_photo != character['photo_file_id']:
             get_media_store().delete_local(character['photo_file_id'])

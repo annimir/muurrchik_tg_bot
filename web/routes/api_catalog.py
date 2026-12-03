@@ -9,9 +9,10 @@ from database.calendar import (
 from database.calendar_activity import list_activity_cycles
 from database.news import get_public_news, list_public_news
 from database.tierlists import get_tier_list, list_public_tier_lists
+from services.character_catalog import get_catalog_character
 from services.tierlist_catalog import get_tierlist_character, list_tierlist_characters
 from web.api_models import (
-    CalendarEvent, Character, CommandGroup, Game, InsightsPage, LorePage,
+    CalendarEvent, CanonicalCharacter, Character, CommandGroup, Game, InsightsPage, LorePage,
     NewsDetails, PublicStats, SearchResponse, Tag, TierList,
     TierListCatalogCharacter, TierListSummary,
 )
@@ -30,7 +31,10 @@ CALENDAR_TYPES = {'event', 'banner', 'stream', 'activity', 'player_birthday', 'c
 
 
 def _tag(row):
-    return {'id': row['id'], 'name': row['name'], 'aliases': row.get('aliases', [])}
+    return {
+        'id': row['id'], 'name': row['name'], 'aliases': row.get('aliases', []),
+        'characterIds': row.get('character_ids', []),
+    }
 
 
 def _character(row, include_media=False):
@@ -38,8 +42,16 @@ def _character(row, include_media=False):
     item = {
         'id': row['id'],
         'name': row['name'],
+        'catalogId': row['catalog_id'],
+        'gameCode': row['game_code'],
+        'gameName': row['game_name'],
+        'birthMonth': row['birth_month'],
+        'birthDay': row['birth_day'],
         'birthDate': row['birth_date'].isoformat() if row['birth_date'] else None,
-        'photo': _site_url(f'/media/characters/{row["id"]}') if row['photo_file_id'] else None,
+        'photo': (
+            _site_url(f'/media/characters/{row["id"]}') if row['photo_file_id']
+            else _site_url(row['catalog_image']) if row['catalog_image'] else None
+        ),
         'description': row['description'],
         'isPrimary': row['is_primary'],
         'position': row['position_name'],
@@ -109,28 +121,70 @@ def _activity_event(row):
 def _birthday_occurrence(row, year):
     from calendar import monthrange
 
-    day = row['day'] if 'day' in row else row['birth_date'].day
-    month = row['month'] if 'month' in row else row['birth_date'].month
+    day = row['day'] if 'day' in row else row['birth_day']
+    month = row['month'] if 'month' in row else row['birth_month']
     return date(year, month, min(day, monthrange(year, month)[1]))
 
 
 def _birthday_event(row, occurrence, kind):
     player = kind == 'player_birthday'
+    owners = [] if player else row['owners']
+    owner = owners[0] if owners else None
+    image = (
+        _site_url(f'/media/users/{row["id"]}/avatar') if player
+        else _site_url(f'/media/characters/{owner["characterId"]}') if owner and owner.get('photoFileId')
+        else _site_url(row['image'])
+    )
     return {
         'id': f'{kind}-{row["id"]}-{occurrence.year}', 'kind': kind,
         'title': row['tag'] if player else row['name'],
         'start': occurrence.isoformat(), 'end': occurrence.isoformat(),
-        'href': f'/users/{row["id"]}' if player else f'/characters/{row["id"]}',
+        'gameCode': None if player else row['game_code'],
+        'gameName': None if player else row['game_name'],
+        'href': (
+            f'/users/{row["id"]}' if player
+            else f'/characters/{owner["characterId"]}' if owner else '/characters'
+        ),
         'playerSlug': str(row['id']) if player else None,
         'characterSlug': None if player else str(row['id']),
-        'image': _site_url(
-            f'/media/users/{row["id"]}/avatar' if player else f'/media/characters/{row["id"]}'
-        ),
+        'image': image,
     }
 
 
 def _search_result(kind, item_id, title, subtitle, href):
     return {'kind': kind, 'id': str(item_id), 'title': title, 'subtitle': subtitle, 'href': href}
+
+
+@router.get('/character-catalog', response_model=list[TierListCatalogCharacter], response_model_exclude_none=True, summary='Общий каталог игровых персонажей')
+def api_character_catalog(game: str = ''):
+    return [_catalog_character(character) for character in list_tierlist_characters([game] if game else [])]
+
+
+@router.get('/character-catalog/{character_id}', response_model=CanonicalCharacter, response_model_exclude_none=True, summary='Канонический персонаж, владельцы и теги')
+def api_canonical_character(character_id: str):
+    row = get_catalog_character(character_id)
+    if not row or row['kind'] != 'game':
+        raise HTTPException(status_code=404, detail='Персонаж не найден')
+    character = get_tierlist_character(character_id)
+    owners = [{
+        'id': player['owner_id'],
+        'name': player['owner_tag'] or f'Игрок #{player["owner_id"]}',
+        'href': f'/users/{player["owner_id"]}',
+    } for player in list_characters(limit=10000) if player['catalog_id'] == character_id]
+    from database.queries import db
+
+    tags = db(
+        '''
+        SELECT t.id, t.name, COALESCE(array_agg(DISTINCT ta.alias) FILTER (WHERE ta.id IS NOT NULL), ARRAY[]::text[]) AS aliases
+        FROM tag_character tc
+        JOIN tag t ON t.id = tc.tag_id AND t.status = 'ACTIVE'
+        LEFT JOIN tag_alias ta ON ta.tag_id = t.id
+        WHERE tc.character_id = %s
+        GROUP BY t.id ORDER BY lower(t.name)
+        ''',
+        (character_id,),
+    ).all()
+    return {**_catalog_character(character), 'owners': owners, 'tags': [_tag(tag) for tag in tags]}
 
 
 @router.get('/characters', response_model=list[Character], response_model_exclude_none=True, summary='Персонажи игроков')
@@ -201,6 +255,8 @@ def api_calendar_events(date_from: str = '', date_to: str = '', game: str = '', 
         ('character_birthday', list_character_birthdays() if type in {'', 'character_birthday'} else []),
     ):
         for row in rows:
+            if kind == 'character_birthday' and game and row['game_code'] != game:
+                continue
             for year in range(start.year, end.year + 1):
                 occurrence = _birthday_occurrence(row, year)
                 if start <= occurrence <= end:
