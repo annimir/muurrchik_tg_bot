@@ -27,6 +27,12 @@ class Config:
         self.youtube_target_chat_id: int | None = youtube.get("target_chat_id")
         self.youtube_check_interval_seconds: int = youtube.get("check_interval_seconds", 4 * 60 * 60)
 
+        hoyoverse_news = data.get("hoyoverse_news", {})
+        self.hoyoverse_news_enabled: bool = hoyoverse_news.get("enabled", True)
+        self.hoyoverse_news_interval_seconds: int = hoyoverse_news.get(
+            "check_interval_seconds", 15 * 60,
+        )
+
         web = data.get("web", {})
         self.web_secret_key: str | None = web.get("secret_key")
         self.web_session_ttl_seconds: int = web.get("session_ttl_seconds", 8 * 60 * 60)

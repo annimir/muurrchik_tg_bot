@@ -28,6 +28,7 @@ GAME_COLORS = {
     'endfield': '#e0a365',
     'hi3': '#e5a3d0',
     'wuthering_waves': '#73b9e6',
+    'petitplanet': '#7ec8e3',
 }
 FALLBACK_GAME_COLORS = ('#d58fa6', '#8fb8e8', '#9bc98f', '#d8a36f', '#b39add', '#75c7b5')
 

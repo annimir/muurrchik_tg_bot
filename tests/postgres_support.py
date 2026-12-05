@@ -15,6 +15,8 @@ if TEST_POSTGRES_DSN:
         youtube_channel_handle='@muuurrchik',
         youtube_target_chat_id=200,
         youtube_check_interval_seconds=14400,
+        hoyoverse_news_enabled=False,
+        hoyoverse_news_interval_seconds=900,
         bot_token='123456:test-token',
         web_secret_key='test-secret-key',
         web_session_ttl_seconds=28800,

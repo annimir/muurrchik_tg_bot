@@ -4,6 +4,7 @@ from fastapi.responses import RedirectResponse
 from database.news import (
     create_news, delete_news, get_admin_news, list_admin_news, update_news,
 )
+from services.hoyoverse_news import sync_hoyoverse_news
 from services.news_notifications import send_news_to_telegram
 from web.auth import csrf_protect, require_admin
 from web.media import get_media_store
@@ -16,12 +17,13 @@ ERRORS = {
 }
 
 
-def _list_context(session, error=None):
+def _list_context(session, error=None, message=''):
     return {
         'posts': list_admin_news(),
         'csrf_token': session['csrf'],
         'active_page': 'admin_news',
         'error': error,
+        'message': message,
     }
 
 
@@ -72,11 +74,26 @@ async def _send_if_requested(post, send_telegram):
 
 
 @router.get('', name='admin_news')
-async def news_list(request: Request, error: str = '', session=Depends(require_admin)):
+async def news_list(
+    request: Request, error: str = '', created: int = 0, updated: int = 0,
+    session=Depends(require_admin),
+):
+    message = (
+        f'HoYoverse: добавлено черновиков — {created}, обновлено — {updated}.'
+        if created or updated else ''
+    )
     return templates.TemplateResponse(
         request=request,
         name='admin/news.html',
-        context=_list_context(session, ERRORS.get(error)),
+        context=_list_context(session, ERRORS.get(error), message),
+    )
+
+
+@router.post('/sync', name='admin_news_sync')
+async def news_sync(session=Depends(require_admin), _=Depends(csrf_protect)):
+    stats = await sync_hoyoverse_news()
+    return RedirectResponse(
+        f'/admin/news?created={stats["created"]}&updated={stats["updated"]}', status_code=303,
     )
 
 

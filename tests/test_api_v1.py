@@ -120,6 +120,7 @@ class PublicApiTests(PostgresTestCase):
             'publishedAt': news['published_at'].date().isoformat(),
             'href': f'http://testserver/news/{news["id"]}',
             'authorSlug': str(self.user['id']),
+            'source': 'community',
         }])
 
         news_response = self.client.get('/api/v1/news')

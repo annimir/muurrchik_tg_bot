@@ -3,7 +3,7 @@ from math import ceil
 import httpx
 from fastapi import APIRouter, HTTPException, Query, Request
 
-from database.news import list_public_news
+from database.news import list_home_news
 from web.chat_insights import get_chat_insights
 from web.commands import get_paimon_command_count, get_paimon_command_groups
 from web.lore import get_lore
@@ -32,12 +32,14 @@ def _pagination(page, total, page_size=PAGE_SIZE):
 
 @router.get('/', name='home')
 async def home(request: Request):
+    home_news = list_home_news()
     return templates.TemplateResponse(
         request=request,
         name='home.html',
         context={
             'stats': get_public_stats(),
-            'latest_news': list_public_news(limit=3),
+            'latest_news': home_news['admin'],
+            'game_news': home_news['games'],
             'latest_media': list_media(limit=6),
             'active_page': 'home',
         },
