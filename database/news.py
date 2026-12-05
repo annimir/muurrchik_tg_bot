@@ -1,4 +1,5 @@
 import json
+from datetime import datetime, timezone
 
 from database.queries import db
 
@@ -58,6 +59,30 @@ def list_public_news(limit=None, tag=''):
         query += ' LIMIT %s'
         params.append(limit)
     return db(query, tuple(params)).all()
+
+
+def list_home_news():
+    admin_news = db(
+        _public_select() + '''
+            WHERE n.is_published AND n.external_id IS NULL
+            ORDER BY n.published_at DESC, n.id DESC LIMIT 3
+        ''',
+    ).all()
+    game_codes = ['genshin', 'hsr', 'hi3', 'petitplanet']
+    game_rows = db(
+        '''
+        SELECT DISTINCT ON (n.external_game) n.*, u.id AS author_id, u.tag AS author_tag
+        FROM news_posts n LEFT JOIN users u ON u.tg_id = n.created_by
+        WHERE n.is_published AND n.external_game = ANY(%s)
+        ORDER BY n.external_game, n.published_at DESC, n.id DESC
+        ''',
+        (game_codes,),
+    ).all()
+    by_game = {row['external_game']: row for row in game_rows}
+    return {
+        'admin': admin_news,
+        'games': [by_game[code] for code in game_codes if code in by_game],
+    }
 
 
 def get_public_news(news_id):
@@ -154,3 +179,75 @@ def mark_news_telegram_sent(news_id, message_id):
         ''',
         (message_id, news_id),
     ).one()
+
+
+def list_external_news(game_code):
+    return db(
+        'SELECT * FROM news_posts WHERE external_game = %s ORDER BY external_created_at DESC',
+        (game_code,),
+    ).all()
+
+
+def import_external_news(post):
+    title, summary, content, cover_alt, tags = _values(
+        post['title'], post['summary'], post['content'], post.get('cover_alt', ''),
+        post.get('tags', ()),
+    )
+    external_id = str(post['external_id'])
+    external_game = post['external_game']
+    created_at = int(post['created_at'])
+    modified_at = int(post.get('last_modified') or 0)
+    existing = db(
+        'SELECT * FROM news_posts WHERE external_source = %s AND external_id = %s',
+        ('hoyolab', external_id),
+    ).one()
+    if existing and (
+        existing['is_published'] or modified_at <= existing['external_last_modified']
+    ):
+        return existing, 'unchanged'
+
+    if existing:
+        row = db(
+            '''
+            UPDATE news_posts SET title = %s, summary = %s, content = %s,
+                cover_image = %s, cover_alt = %s, tags = %s, external_url = %s,
+                external_category = %s, external_created_at = %s,
+                external_last_modified = %s, updated_at = now()
+            WHERE id = %s AND is_published = FALSE RETURNING *
+            ''',
+            (
+                title, summary, content, post.get('cover_image') or None, cover_alt or None,
+                tags, post['external_url'], post['external_category'], created_at, modified_at,
+                existing['id'],
+            ),
+        ).one()
+        if row is None:
+            return existing, 'unchanged'
+        return row, 'updated'
+
+    published_at = datetime.fromtimestamp(created_at, timezone.utc)
+    row = db(
+        '''
+        INSERT INTO news_posts (
+            title, summary, content, is_published, published_at, created_by,
+            cover_image, cover_alt, tags, external_source, external_id, external_url,
+            external_game, external_category, external_created_at, external_last_modified
+        ) VALUES (
+            %s, %s, %s, FALSE, %s, NULL, %s, %s, %s, 'hoyolab', %s, %s, %s, %s, %s, %s
+        )
+        ON CONFLICT (external_source, external_id) WHERE external_id IS NOT NULL DO NOTHING
+        RETURNING *
+        ''',
+        (
+            title, summary, content, published_at, post.get('cover_image') or None,
+            cover_alt or None, tags, external_id, post['external_url'], external_game,
+            post['external_category'], created_at, modified_at,
+        ),
+    ).one()
+    if row is None:
+        existing = db(
+            'SELECT * FROM news_posts WHERE external_source = %s AND external_id = %s',
+            ('hoyolab', external_id),
+        ).one()
+        return existing, 'unchanged'
+    return row, 'created'

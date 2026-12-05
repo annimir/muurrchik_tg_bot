@@ -170,9 +170,16 @@ class PublicCatalogApiTests(PostgresTestCase):
 
         with patch('web.routes.api_calendar_external.get_cached_json', return_value=[]):
             self.assertEqual(self.client.get('/api/v1/calendar/news/starrail/notices').status_code, 200)
+            self.assertEqual(self.client.get('/api/v1/calendar/news/honkai/notices').status_code, 200)
+            self.assertEqual(self.client.get('/api/v1/calendar/news/petitplanet/events').status_code, 200)
             self.assertEqual(self.client.get('/api/v1/calendar/versions/sr').status_code, 200)
             self.assertEqual(self.client.get('/api/v1/calendar/genshin-characters').status_code, 200)
             self.assertEqual(self.client.get('/api/v1/calendar/zenless-catalog/avatars').status_code, 200)
+        with patch(
+            'web.routes.api_calendar_external.get_petitplanet_calendar',
+            return_value={'events': [], 'banners': [], 'challenges': []},
+        ):
+            self.assertEqual(self.client.get('/api/v1/calendar/feeds/petitplanet').status_code, 200)
         self.assertEqual(self.client.get('/api/v1/calendar/feeds/unknown').status_code, 404)
         self.assertEqual(self.client.get('/api/v1/calendar/news/genshin/unknown').status_code, 404)
         self.assertEqual(self.client.get('/api/v1/calendar/versions/unknown').status_code, 404)

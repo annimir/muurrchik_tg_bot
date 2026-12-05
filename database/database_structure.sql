@@ -175,7 +175,8 @@ INSERT INTO games (code, name) VALUES
     ('zzz', 'Zenless Zone Zero'),
     ('endfield', 'Arknights: Endfield'),
     ('hi3', 'Honkai Impact 3rd'),
-    ('wuthering_waves', 'Wuthering Waves')
+    ('wuthering_waves', 'Wuthering Waves'),
+    ('petitplanet', 'Petit Planet')
 ON CONFLICT (code) DO NOTHING;
 
 CREATE TABLE IF NOT EXISTS calendar_event (
@@ -667,6 +668,17 @@ CREATE INDEX IF NOT EXISTS idx_news_posts_public
 ALTER TABLE news_posts ADD COLUMN IF NOT EXISTS cover_image TEXT;
 ALTER TABLE news_posts ADD COLUMN IF NOT EXISTS cover_alt TEXT;
 ALTER TABLE news_posts ADD COLUMN IF NOT EXISTS tags TEXT[] NOT NULL DEFAULT '{}';
+ALTER TABLE news_posts ADD COLUMN IF NOT EXISTS external_source TEXT;
+ALTER TABLE news_posts ADD COLUMN IF NOT EXISTS external_id TEXT;
+ALTER TABLE news_posts ADD COLUMN IF NOT EXISTS external_url TEXT;
+ALTER TABLE news_posts ADD COLUMN IF NOT EXISTS external_game TEXT;
+ALTER TABLE news_posts ADD COLUMN IF NOT EXISTS external_category TEXT;
+ALTER TABLE news_posts ADD COLUMN IF NOT EXISTS external_created_at BIGINT;
+ALTER TABLE news_posts ADD COLUMN IF NOT EXISTS external_last_modified BIGINT NOT NULL DEFAULT 0;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_news_posts_external_id
+    ON news_posts (external_source, external_id) WHERE external_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_news_posts_external_game
+    ON news_posts (external_game, external_created_at DESC) WHERE external_id IS NOT NULL;
 
 DO $$
 BEGIN

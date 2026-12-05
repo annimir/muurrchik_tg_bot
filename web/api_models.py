@@ -37,6 +37,9 @@ class NewsItem(BaseModel):
     publishedAt: str
     href: str | None = None
     authorSlug: str | None = None
+    source: Literal['community', 'hoyolab'] = 'community'
+    gameCode: str | None = None
+    gameName: str | None = None
 
 
 class PlayerCharacter(BaseModel):

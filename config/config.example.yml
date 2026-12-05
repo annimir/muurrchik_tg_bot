@@ -18,6 +18,10 @@ youtube:
   target_chat_id: -1001234567890
   check_interval_seconds: 14400
 
+hoyoverse_news:
+  enabled: true
+  check_interval_seconds: 900
+
 web:
   secret_key: "REPLACE_WITH_LONG_RANDOM_SECRET"
   session_ttl_seconds: 28800

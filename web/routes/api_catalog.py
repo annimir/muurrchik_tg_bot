@@ -24,7 +24,7 @@ from web.queries import (
     get_public_character, get_public_character_tags, get_public_stats, list_active_tags,
     list_characters, list_games, list_media,
 )
-from web.routes.api_v1 import _media_item, _optional_date, _player_rows, _site_url
+from web.routes.api_v1 import _media_item, _news_item, _optional_date, _player_rows, _site_url
 
 router = APIRouter(prefix='/api/v1', tags=['public-api'])
 CALENDAR_TYPES = {'event', 'banner', 'stream', 'activity', 'player_birthday', 'character_birthday'}
@@ -289,10 +289,7 @@ def api_news_detail(news_id: int):
     if not row:
         raise HTTPException(status_code=404, detail='Новость не найдена')
     return {
-        'id': str(row['id']), 'title': row['title'], 'description': row['summary'],
-        'publishedAt': row['published_at'].date().isoformat(),
-        'href': _site_url(f'/news/{row["id"]}'),
-        'authorSlug': str(row['author_id']) if row['author_id'] else None,
+        **_news_item(row),
         'content': row['content'], 'coverImage': _site_url(row['cover_image']) if row['cover_image'] else None,
         'coverAlt': row['cover_alt'], 'tags': row['tags'],
     }

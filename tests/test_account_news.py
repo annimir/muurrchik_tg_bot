@@ -137,6 +137,16 @@ class AccountNewsIntegrationTests(PostgresTestCase):
         self.assertFalse(post['is_published'])
         self.assertNotIn('Черновик обновления', self.client.get('/news').text)
         self.assertEqual(self.client.get('/news/1').status_code, 404)
+        with patch(
+            'web.routes.news_admin.sync_hoyoverse_news',
+            new=AsyncMock(return_value={'created': 2, 'updated': 1}),
+        ) as sync:
+            synced = self.client.post(
+                '/admin/news/sync', data={'csrf_token': self.csrf}, follow_redirects=False,
+            )
+        self.assertEqual(synced.status_code, 303)
+        sync.assert_awaited_once()
+        self.assertIn('добавлено черновиков — 2', self.client.get(synced.headers['location']).text)
 
         image = Path('web/static/tierlists/characters/furina.webp').read_bytes()
         with patch(

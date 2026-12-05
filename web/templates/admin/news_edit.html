@@ -4,13 +4,14 @@
 {% include 'admin/_nav.html' %}
 <section class="page-heading"><div><div class="eyebrow">Новости</div><h1>{{ 'Добавить новость' if not post.id else 'Редактировать новость' }}</h1></div><a class="button button-quiet" href="/admin/news">К списку</a></section>
 {% if error %}<div class="form-error" role="alert">{{ error }}</div>{% endif %}
+{% if post.external_url %}<p>Импортировано из HoYoverse. <a class="text-link" href="{{ post.external_url }}" target="_blank" rel="noreferrer">Открыть оригинал на HoYoLAB</a>. Повторная синхронизация не изменяет опубликованную новость.</p>{% endif %}
 <section class="panel">
     <form class="admin-form" method="post" action="{{ '/admin/news/new' if not post.id else '/admin/news/' ~ post.id ~ '/edit' }}" enctype="multipart/form-data">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <label class="form-wide">Заголовок<input name="title" required maxlength="120" value="{{ post.title }}"></label>
         <label class="form-wide">Краткое описание<textarea name="summary" rows="3" maxlength="300" required>{{ post.summary }}</textarea><small>Будет показано в ленте и в сообщении Telegram.</small></label>
         <label class="form-wide">Теги<input name="tags" value="{{ post.tags|join(', ') }}" placeholder="тирлисты, обновление, событие"><small>Через запятую, не более 10 тегов.</small></label>
-        <label class="form-wide">Полный текст в Markdown<textarea name="content" rows="16" maxlength="20000" required>{{ post.content }}</textarea><small><code>**жирный**</code>, <code>*курсив*</code>, <code>__подчёркивание__</code>, <code>~~зачёркивание~~</code>, <code>`код`</code>, <code>[ссылка](https://...)</code>, заголовки, списки и цитаты. Вставленный HTML будет показан как текст.</small></label>
+        <label class="form-wide">Полный текст в Markdown<textarea name="content" rows="16" maxlength="20000" required>{{ post.content }}</textarea><small><code>**жирный**</code>, <code>*курсив*</code>, <code>__подчёркивание__</code>, <code>~~зачёркивание~~</code>, <code>`код`</code>, <code>[ссылка](https://...)</code>, <code>![описание](https://.../image.png)</code>, заголовки, списки и цитаты. Вставленный HTML будет показан как текст.</small></label>
         <div class="form-wide news-cover-editor">
             {% if post.cover_image %}<img class="news-admin-cover" src="{{ post.cover_image }}" alt="Текущая обложка">{% endif %}
             <label>Обложка новости<input type="file" name="photo" accept="image/png,image/jpeg,image/webp"><small>PNG, JPEG или WEBP до 10 МБ. На сайте и в Telegram будет использовано это изображение.</small></label>

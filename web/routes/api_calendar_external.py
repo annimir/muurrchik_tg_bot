@@ -1,6 +1,7 @@
 from fastapi import APIRouter, HTTPException
 
 from services.external_api_cache import ExternalSourceUnavailable, get_cached_json
+from services.petitplanet_calendar import get_petitplanet_calendar
 
 router = APIRouter(prefix='/api/v1', tags=['public-api'])
 
@@ -14,6 +15,7 @@ VERSIONS = {
     'sr': 'https://starrailassistant.top/api/v1/activity/sr-en-US.json',
     'zzz': 'https://starrailassistant.top/api/v1/activity/zzz-en-US.json',
 }
+NEWS_GAMES = {'genshin', 'starrail', 'zenless', 'honkai', 'petitplanet'}
 NEWS_CATEGORIES = {'notices', 'info', 'events'}
 GENSHIN_CHARACTERS_URL = (
     'https://genshin-db-api.vercel.app/api/v5/characters?query=names'
@@ -34,6 +36,11 @@ def _cached_external_json(key, url, timeout=25):
 
 @router.get('/calendar/feeds/{game}', summary='Игровой календарь внешнего источника')
 def api_external_calendar_feed(game: str):
+    if game == 'petitplanet':
+        try:
+            return get_petitplanet_calendar()
+        except ExternalSourceUnavailable as exc:
+            raise HTTPException(status_code=502, detail='Внешний источник календаря временно недоступен') from exc
     if game not in FEEDS:
         raise HTTPException(status_code=404, detail='Источник календаря не найден')
     return _cached_external_json(f'ennead:calendar:{game}', FEEDS[game])
@@ -41,7 +48,7 @@ def api_external_calendar_feed(game: str):
 
 @router.get('/calendar/news/{game}/{category}', summary='Новости игры из внешнего источника')
 def api_external_calendar_news(game: str, category: str):
-    if game not in FEEDS or category not in NEWS_CATEGORIES:
+    if game not in NEWS_GAMES or category not in NEWS_CATEGORIES:
         raise HTTPException(status_code=404, detail='Источник новостей не найден')
     url = f'https://api.ennead.cc/mihoyo/{game}/news/{category}?lang=ru'
     return _cached_external_json(f'ennead:news:{game}:{category}', url)

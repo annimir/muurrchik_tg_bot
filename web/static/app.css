@@ -356,6 +356,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--teal); }
 .game-options small, .admin-form label small { color: var(--muted); }
 .assign-form { align-items: center; gap: 9px; }
 .form-error { padding: 13px 17px; margin-bottom: 20px; border: 1px solid rgba(241,166,166,.5); border-radius: 5px; color: var(--danger); background: rgba(130,40,50,.15); }
+.form-success { padding: 13px 17px; margin-bottom: 20px; border: 1px solid rgba(143,201,143,.5); border-radius: 5px; color: #a9dfad; background: rgba(40,130,60,.15); }
 .admin-panel-toggle { position: absolute; top: 10px; right: 10px; z-index: 1; width: 30px; height: 30px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: var(--panel-solid); color: var(--gold); cursor: pointer; line-height: 1; }
 .admin-panel-toggle:hover { border-color: var(--gold); }
 .admin-collapsible > h2 { padding-right: 34px; }
@@ -746,6 +747,7 @@ th { color: var(--gold); font-size: .78rem; letter-spacing: .08em; text-transfor
 .news-detail-cover { display: block; width: 100%; max-height: 560px; object-fit: cover; margin: 18px 0; border-radius: 8px; }
 .news-detail-summary { color: var(--gold-light); font-size: 1.15rem; font-weight: 600; }
 .news-detail-content { overflow-wrap: anywhere; line-height: 1.75; }
+.news-detail-content img { display: block; max-width: 100%; height: auto; margin: 18px auto; border-radius: 8px; }
 .news-detail-content h2 { margin-top: 28px; font-size: 1.45rem; }
 .news-detail-content ul { padding-left: 24px; }
 .news-detail-content blockquote { margin: 18px 0; padding: 8px 16px; border-left: 3px solid var(--gold); color: var(--muted); background: rgba(216,188,114,.05); }

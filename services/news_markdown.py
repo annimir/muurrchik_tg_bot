@@ -1,7 +1,8 @@
 import html
 import re
 
-LINK_PATTERN = re.compile(r'\[([^\]]+)\]\((https?://[^\s)]+)\)')
+IMAGE_PATTERN = re.compile(r'!\[([^\]]*)\]\(((?:https?://|/media/news/)[^\s)]+)\)')
+LINK_PATTERN = re.compile(r'(?<!!)\[([^\]]+)\]\((https?://[^\s)]+)\)')
 FORMATTING = (
     (re.compile(r'\*\*([^*\n]+)\*\*'), 'b'),
     (re.compile(r'__([^_\n]+)__'), 'u'),
@@ -54,6 +55,21 @@ def render_news_markdown(text, telegram=False):
 
     for line in text.splitlines():
         stripped = line.strip()
+        image = IMAGE_PATTERN.fullmatch(stripped)
+        if image and not telegram:
+            flush_paragraph()
+            flush_list()
+            flush_quote()
+            output.append(
+                f'<img src="{html.escape(image.group(2), quote=True)}" '
+                f'alt="{html.escape(image.group(1), quote=True)}" loading="lazy">'
+            )
+            continue
+        if image:
+            flush_paragraph()
+            flush_list()
+            flush_quote()
+            continue
         if stripped.startswith('- '):
             flush_paragraph()
             flush_quote()

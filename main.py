@@ -27,6 +27,7 @@ from handlers.birthdays.admin_dm import (
     select_existing_user, manage_entry_router, go_back, receive_date, cancel,
     MAIN_MENU, WAITING_FORWARD, WAITING_DATE, MANAGING_ENTRY,
 )
+from handlers.jobs.hoyoverse_news import check_hoyoverse_news
 from handlers.jobs.retention import send_retention_warnings, run_retention_cleanup
 from handlers.jobs.youtube import check_youtube_channel
 
@@ -178,6 +179,13 @@ application.job_queue.run_daily(check_character_birthdays, time=time(hour=9, min
 application.job_queue.run_daily(send_retention_warnings, time=time(hour=10, minute=0, tzinfo=MOSCOW_TZ))
 application.job_queue.run_daily(run_retention_cleanup, time=time(hour=10, minute=30, tzinfo=MOSCOW_TZ))
 application.job_queue.run_repeating(refresh_tag_storage, interval=60, first=60)
+if config.hoyoverse_news_enabled:
+    application.job_queue.run_repeating(
+        check_hoyoverse_news,
+        interval=config.hoyoverse_news_interval_seconds,
+        first=30,
+        job_kwargs={'max_instances': 1, 'coalesce': True},
+    )
 if config.youtube_enabled:
     application.job_queue.run_repeating(
         check_youtube_channel,

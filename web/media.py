@@ -1,13 +1,16 @@
 import asyncio
 import hashlib
+import io
 import json
 import mimetypes
 import os
 import re
 import uuid
 from pathlib import Path
+from urllib.parse import urlparse
 
 import httpx
+from PIL import Image, UnidentifiedImageError
 from fastapi import HTTPException
 from fastapi.responses import FileResponse
 
@@ -43,6 +46,9 @@ class TelegramMediaStore:
 
     async def save_upload(self, upload):
         data = await upload.read(10 * 1024 * 1024 + 1)
+        return self.save_image(data)
+
+    def save_image(self, data):
         if len(data) > 10 * 1024 * 1024:
             raise HTTPException(status_code=400, detail='Фото не должно превышать 10 МБ')
         if data.startswith(b'\xff\xd8\xff'):
@@ -51,13 +57,49 @@ class TelegramMediaStore:
             suffix = '.png'
         elif data.startswith(b'RIFF') and data[8:12] == b'WEBP':
             suffix = '.webp'
+        elif data.startswith((b'GIF87a', b'GIF89a')):
+            try:
+                with Image.open(io.BytesIO(data)) as image:
+                    output = io.BytesIO()
+                    image.convert('RGBA').save(output, format='WEBP')
+                    data = output.getvalue()
+            except (UnidentifiedImageError, OSError) as exc:
+                raise HTTPException(status_code=400, detail='Не удалось прочитать GIF') from exc
+            suffix = '.webp'
         else:
-            raise HTTPException(status_code=400, detail='Поддерживаются только PNG, JPEG и WEBP')
+            raise HTTPException(status_code=400, detail='Поддерживаются только PNG, JPEG, WEBP и GIF')
         uploads_dir = self.cache_dir / 'uploads'
         uploads_dir.mkdir(parents=True, exist_ok=True)
         filename = f'{uuid.uuid4().hex}{suffix}'
         (uploads_dir / filename).write_bytes(data)
         return f'local:{filename}'
+
+    @staticmethod
+    def _check_external_image_url(url):
+        parsed = urlparse(str(url))
+        host = (parsed.hostname or '').lower()
+        if parsed.scheme != 'https' or not any(host == domain or host.endswith('.' + domain) for domain in (
+            'hoyolab.com', 'hoyoverse.com', 'mihoyo.com', 'miyoushe.com',
+        )):
+            raise ValueError('Недопустимый адрес изображения HoYoverse')
+
+    async def save_external_image(self, url, client=None):
+        self._check_external_image_url(url)
+        if client is not None:
+            return await self._download_external_image(client, url)
+        async with httpx.AsyncClient(timeout=45, follow_redirects=True) as owned_client:
+            return await self._download_external_image(owned_client, url)
+
+    async def _download_external_image(self, client, url):
+        async with client.stream('GET', url) as response:
+            response.raise_for_status()
+            self._check_external_image_url(response.url)
+            data = bytearray()
+            async for chunk in response.aiter_bytes():
+                data.extend(chunk)
+                if len(data) > 10 * 1024 * 1024:
+                    raise HTTPException(status_code=400, detail='Фото не должно превышать 10 МБ')
+        return self.save_image(bytes(data))
 
     def get_local_path(self, file_id):
         filename = file_id.removeprefix('local:')

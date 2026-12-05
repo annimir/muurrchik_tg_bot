@@ -14,6 +14,10 @@ from web.rendering import media_caption
 
 router = APIRouter(prefix='/api/v1', tags=['public-api'])
 PAGE_SIZE = 24
+EXTERNAL_GAME_NAMES = {
+    'genshin': 'Genshin Impact', 'hsr': 'Honkai: Star Rail',
+    'hi3': 'Honkai Impact 3rd', 'petitplanet': 'Petit Planet',
+}
 MONTHS_RU = (
     'января', 'февраля', 'марта', 'апреля', 'мая', 'июня',
     'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря',
@@ -57,6 +61,9 @@ def _news_item(row):
         'publishedAt': row['published_at'].date().isoformat(),
         'href': _site_url(f'/news/{row["id"]}'),
         'authorSlug': str(row['author_id']) if row['author_id'] else None,
+        'source': 'hoyolab' if row.get('external_id') else 'community',
+        'gameCode': row.get('external_game'),
+        'gameName': EXTERNAL_GAME_NAMES.get(row.get('external_game')),
     }
 
 
