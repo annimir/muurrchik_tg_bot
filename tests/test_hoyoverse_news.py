@@ -194,7 +194,7 @@ class HoyoVerseNewsTests(PostgresTestCase):
         self.assertEqual(stats['updated'], 1)
         imported.assert_awaited_once_with('genshin', item, existing)
 
-    async def test_home_news_has_three_admin_posts_and_two_published_posts_per_game(self):
+    async def test_home_news_has_two_posts_per_game_and_fills_missing_games(self):
         from fastapi.testclient import TestClient
         from database.news import create_news, import_external_news, list_home_news
         from web.app import create_app
@@ -231,6 +231,7 @@ class HoyoVerseNewsTests(PostgresTestCase):
         self.assertEqual([row['title'] for row in home['games']], [
             'Genshin последняя', 'Genshin вторая', 'HSR последняя',
             'ZZZ последняя', 'HI3 последняя', 'Petit Planet последняя',
+            'Genshin третья', 'Genshin четвёртая',
         ])
 
         client = TestClient(create_app())

@@ -90,6 +90,14 @@ def list_home_news():
         ''',
         (game_codes, game_codes),
     ).all()
+    if len(game_rows) < 10:
+        game_rows.extend(db(
+            _public_select() + '''
+                WHERE n.is_published AND n.external_game = ANY(%s) AND NOT n.id = ANY(%s)
+                ORDER BY n.published_at DESC, n.id DESC LIMIT %s
+            ''',
+            (game_codes, [row['id'] for row in game_rows], 10 - len(game_rows)),
+        ).all())
     return {'admin': admin_news, 'games': game_rows}
 
 
