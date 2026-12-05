@@ -16,7 +16,7 @@ router = APIRouter(prefix='/api/v1', tags=['public-api'])
 PAGE_SIZE = 24
 EXTERNAL_GAME_NAMES = {
     'genshin': 'Genshin Impact', 'hsr': 'Honkai: Star Rail',
-    'hi3': 'Honkai Impact 3rd', 'petitplanet': 'Petit Planet',
+    'hi3': 'Honkai Impact 3rd', 'zzz': 'Zenless Zone Zero', 'petitplanet': 'Petit Planet',
 }
 MONTHS_RU = (
     'января', 'февраля', 'марта', 'апреля', 'мая', 'июня',

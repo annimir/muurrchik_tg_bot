@@ -1,7 +1,10 @@
 import html
 import re
 
+from web.video_embeds import get_video_embed
+
 IMAGE_PATTERN = re.compile(r'!\[([^\]]*)\]\(((?:https?://|/media/news/)[^\s)]+)\)')
+VIDEO_PATTERN = re.compile(r'\[Видео из публикации\]\((https://[^\s)]+)\)')
 LINK_PATTERN = re.compile(r'(?<!!)\[([^\]]+)\]\((https?://[^\s)]+)\)')
 FORMATTING = (
     (re.compile(r'\*\*([^*\n]+)\*\*'), 'b'),
@@ -55,6 +58,31 @@ def render_news_markdown(text, telegram=False):
 
     for line in text.splitlines():
         stripped = line.strip()
+        video = VIDEO_PATTERN.fullmatch(stripped)
+        if video and not telegram:
+            flush_paragraph()
+            flush_list()
+            flush_quote()
+            source_url = video.group(1)
+            url = html.escape(source_url, quote=True)
+            embed = get_video_embed(source_url)
+            if embed and not embed['resolve']:
+                embed_url = html.escape(
+                    embed['url'].replace('autoplay=1', 'autoplay=0'), quote=True,
+                )
+                output.append(
+                    f'<div class="news-video"><iframe src="{embed_url}" '
+                    f'title="Видео из публикации" loading="lazy" '
+                    f'allow="accelerometer; autoplay; clipboard-write; encrypted-media; '
+                    f'gyroscope; picture-in-picture; web-share" allowfullscreen></iframe></div>'
+                )
+            else:
+                output.append(
+                    f'<div class="news-video"><video src="{url}" controls preload="metadata" '
+                    f'playsinline>Ваш браузер не поддерживает видео. '
+                    f'<a href="{url}">Открыть видео</a>.</video></div>'
+                )
+            continue
         image = IMAGE_PATTERN.fullmatch(stripped)
         if image and not telegram:
             flush_paragraph()

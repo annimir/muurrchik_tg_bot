@@ -9,14 +9,26 @@ router = APIRouter()
 
 
 @router.get('/news', name='news_page')
-async def news_page(request: Request, tag: str = ''):
+async def news_page(request: Request, tag: str = '', game: str = ''):
+    tag = tag.strip()
+    game = game.strip()
+    games = [
+        ('community', 'Сообщество'), ('genshin', 'Genshin Impact'),
+        ('hsr', 'Honkai: Star Rail'), ('zzz', 'Zenless Zone Zero'),
+        ('hi3', 'Honkai Impact 3rd'),
+        ('petitplanet', 'Petit Planet'),
+    ]
+    if game not in {code for code, _ in games}:
+        game = ''
     return templates.TemplateResponse(
         request=request,
         name='news.html',
         context={
-            'posts': list_public_news(tag=tag.strip()),
+            'posts': list_public_news(tag=tag, game=game),
             'tags': list_news_tags(),
-            'selected_tag': tag.strip(),
+            'games': games,
+            'selected_tag': tag,
+            'selected_game': game,
             'active_page': 'news',
         },
     )

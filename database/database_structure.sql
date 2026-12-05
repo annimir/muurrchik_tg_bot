@@ -679,6 +679,11 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_news_posts_external_id
     ON news_posts (external_source, external_id) WHERE external_id IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_news_posts_external_game
     ON news_posts (external_game, external_created_at DESC) WHERE external_id IS NOT NULL;
+UPDATE news_posts
+SET is_published = TRUE,
+    published_at = COALESCE(published_at, to_timestamp(external_created_at), now()),
+    updated_at = now()
+WHERE external_source = 'hoyolab' AND is_published = FALSE;
 
 DO $$
 BEGIN

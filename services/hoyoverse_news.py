@@ -16,6 +16,7 @@ logger = logging.getLogger(__name__)
 GAMES = {
     'genshin': {'code': 'genshin', 'name': 'Genshin Impact'},
     'starrail': {'code': 'hsr', 'name': 'Honkai: Star Rail'},
+    'zenless': {'code': 'zzz', 'name': 'Zenless Zone Zero'},
     'honkai': {'code': 'hi3', 'name': 'Honkai Impact 3rd'},
     'petitplanet': {'code': 'petitplanet', 'name': 'Petit Planet'},
 }
@@ -177,7 +178,7 @@ class HoYoverseNewsImporter:
         post = full.get('post', {})
         last_modified = int(post.get('last_modify_time') or item.get('last_modified') or 0)
         if existing and (
-            existing['is_published'] or last_modified <= existing['external_last_modified']
+            existing['is_published'] and last_modified <= existing['external_last_modified']
         ):
             return existing, 'unchanged'
         structured = post.get('structured_content')
@@ -242,7 +243,11 @@ class HoYoverseNewsImporter:
             ]
             selected.extend(
                 item for item in ordered if str(item['id']) in by_id
-                and not by_id[str(item['id'])]['is_published']
+                and (
+                    not by_id[str(item['id'])]['is_published']
+                    or int(item.get('last_modified') or 0)
+                    > by_id[str(item['id'])]['external_last_modified']
+                )
             )
         else:
             selected = ordered[:3]

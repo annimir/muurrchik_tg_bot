@@ -80,6 +80,8 @@ class HoyoVerseNewsTests(PostgresTestCase):
                 {'insert': 'Время события'},
                 {'insert': '\n', 'attributes': {'header': 4}},
                 {'insert': 'С момента релиза 4 декабря 2026 г. до 3 января 2027 г., 05:59:59 (UTC+8)'},
+                {'insert': {'video': 'https://upload-os-bbs.hoyolab.com/video.mp4'}},
+                {'insert': '\n'},
                 {'insert': {'image': 'https://upload-os-bbs.hoyolab.com/inline.webp'}},
                 {'insert': '\n'},
             ]),
@@ -93,15 +95,17 @@ class HoyoVerseNewsTests(PostgresTestCase):
             with patch.object(importer, '_full_post', new=AsyncMock(return_value=full_post)):
                 post, status = await importer.import_post('petitplanet', item)
                 self.assertEqual(status, 'created')
-                self.assertFalse(post['is_published'])
+                self.assertTrue(post['is_published'])
                 self.assertEqual(post['external_game'], 'petitplanet')
                 self.assertEqual(post['external_category'], 'notices')
                 self.assertEqual(post['tags'], ['Petit Planet', 'HoYoLAB', 'уведомление'])
                 self.assertTrue(post['cover_image'].startswith('/media/news/'))
                 self.assertIn('![Изображение из публикации HoYoLAB](/media/news/', post['content'])
+                self.assertIn('[Видео из публикации](https://upload-os-bbs.hoyolab.com/video.mp4)', post['content'])
+                self.assertIn('<video src="https://upload-os-bbs.hoyolab.com/video.mp4"', render_news_markdown(post['content']))
                 self.assertIn('[Открыть оригинал на HoYoLAB](https://www.hoyolab.com/article/47653349)', post['content'])
                 self.assertEqual(store.save_external_image.await_count, 2)
-                self.assertIsNone(get_public_news(post['id']))
+                self.assertEqual(get_public_news(post['id'])['external_id'], '47653349')
                 self.assertIn('<img src="/media/news/', render_news_markdown(post['content']))
                 self.assertNotIn('<img', telegram_news_text(post))
 
@@ -109,6 +113,14 @@ class HoyoVerseNewsTests(PostgresTestCase):
                 self.assertEqual(status, 'unchanged')
                 self.assertEqual(repeated['id'], post['id'])
                 self.assertEqual(store.save_external_image.await_count, 2)
+
+                full_post['post']['last_modify_time'] = 10
+                full_post['post']['subject'] = 'Обновлённое описание события'
+                item['last_modified'] = 10
+                updated, status = await importer.import_post('petitplanet', item, post)
+                self.assertEqual(status, 'updated')
+                self.assertTrue(updated['is_published'])
+                self.assertEqual(updated['title'], 'Обновлённое описание события')
 
             published = update_news(
                 100, post['id'], post['title'], post['summary'], post['content'], True,
@@ -161,7 +173,28 @@ class HoyoVerseNewsTests(PostgresTestCase):
             [call.args[1]['id'] for call in imported.await_args_list], ['1', '3', '4', '5'],
         )
 
-    async def test_home_news_has_three_admin_posts_and_one_published_post_per_game(self):
+    async def test_sync_selects_published_post_modified_at_source(self):
+        from services.hoyoverse_news import HoYoverseNewsImporter
+
+        importer = HoYoverseNewsImporter(MagicMock(), media_store=MagicMock())
+        item = {
+            'id': '1', 'created_at': 100, 'last_modified': 10,
+            'title': 'Обновлённая новость', 'category': 'info',
+        }
+        existing = {
+            'external_id': '1', 'external_created_at': 100,
+            'external_last_modified': 5, 'is_published': True,
+        }
+        with (
+            patch.object(importer, '_feed', new=AsyncMock(side_effect=[[], [item], []])),
+            patch('services.hoyoverse_news.list_external_news', return_value=[existing]),
+            patch.object(importer, 'import_post', new=AsyncMock(return_value=({}, 'updated'))) as imported,
+        ):
+            stats = await importer.sync_game('genshin')
+        self.assertEqual(stats['updated'], 1)
+        imported.assert_awaited_once_with('genshin', item, existing)
+
+    async def test_home_news_has_three_admin_posts_and_two_published_posts_per_game(self):
         from fastapi.testclient import TestClient
         from database.news import create_news, import_external_news, list_home_news
         from web.app import create_app
@@ -178,15 +211,17 @@ class HoyoVerseNewsTests(PostgresTestCase):
                 'external_url': f'https://www.hoyolab.com/article/{external_id}',
                 'external_game': game, 'external_category': 'info', 'created_at': created,
             })
-            if published:
-                queries.db(
-                    'UPDATE news_posts SET is_published = TRUE WHERE id = %s', (post['id'],),
-                ).close()
+            queries.db(
+                'UPDATE news_posts SET is_published = %s WHERE id = %s', (published, post['id']),
+            ).close()
             return post
 
-        external('100', 'genshin', 'Genshin старая', 100)
-        external('101', 'genshin', 'Genshin последняя', 200)
+        external('99', 'genshin', 'Genshin четвёртая', 50)
+        external('100', 'genshin', 'Genshin третья', 100)
+        external('101', 'genshin', 'Genshin вторая', 200)
+        external('106', 'genshin', 'Genshin последняя', 250)
         external('102', 'hsr', 'HSR последняя', 300)
+        external('107', 'zzz', 'ZZZ последняя', 350)
         external('103', 'hi3', 'HI3 последняя', 400)
         external('104', 'petitplanet', 'Petit Planet последняя', 500)
         external('105', 'hsr', 'HSR неопубликованный черновик', 600, published=False)
@@ -194,17 +229,24 @@ class HoyoVerseNewsTests(PostgresTestCase):
         home = list_home_news()
         self.assertEqual([row['id'] for row in home['admin']], [admins[3]['id'], admins[2]['id'], admins[1]['id']])
         self.assertEqual([row['title'] for row in home['games']], [
-            'Genshin последняя', 'HSR последняя', 'HI3 последняя', 'Petit Planet последняя',
+            'Genshin последняя', 'Genshin вторая', 'HSR последняя',
+            'ZZZ последняя', 'HI3 последняя', 'Petit Planet последняя',
         ])
 
         client = TestClient(create_app())
         try:
             response = client.get('/')
             self.assertEqual(response.status_code, 200, response.text)
-            self.assertIn('Последние новости игр', response.text)
+            self.assertNotIn('Последние новости игр', response.text)
             self.assertLess(response.text.index(admins[3]['title']), response.text.index('Genshin последняя'))
             self.assertNotIn('Админская новость 1', response.text)
             self.assertNotIn('HSR неопубликованный черновик', response.text)
+            genshin_page = client.get('/news?game=genshin')
+            self.assertIn('Genshin последняя', genshin_page.text)
+            self.assertNotIn('HSR последняя', genshin_page.text)
+            community_page = client.get('/news?game=community')
+            self.assertIn(admins[3]['title'], community_page.text)
+            self.assertNotIn('Genshin последняя', community_page.text)
             api = client.get('/api/v1/news')
             genshin = next(item for item in api.json() if item['title'] == 'Genshin последняя')
             self.assertEqual(genshin['source'], 'hoyolab')

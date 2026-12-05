@@ -5,14 +5,12 @@ from database.news import (
     create_news, delete_news, get_admin_news, list_admin_news, update_news,
 )
 from services.hoyoverse_news import sync_hoyoverse_news
-from services.news_notifications import send_news_to_telegram
 from web.auth import csrf_protect, require_admin
 from web.media import get_media_store
 from web.rendering import templates
 
 router = APIRouter(prefix='/admin/news')
 ERRORS = {
-    'telegram': 'Новость сохранена на сайте, но отправить её в Telegram не удалось. Попробуйте ещё раз позже.',
     'not_found': 'Новость не найдена',
 }
 
@@ -27,14 +25,13 @@ def _list_context(session, error=None, message=''):
     }
 
 
-def _form_context(session, post=None, error=None, send_telegram=False):
+def _form_context(session, post=None, error=None):
     post = post or {
         'title': '', 'summary': '', 'content': '', 'is_published': False,
         'telegram_message_id': None, 'cover_image': None, 'cover_alt': '', 'tags': [],
     }
     return {
         'post': post,
-        'send_telegram': send_telegram,
         'csrf_token': session['csrf'],
         'active_page': 'admin_news',
         'error': error,
@@ -66,20 +63,13 @@ async def _apply_cover(post, photo, remove_cover=False):
     return post.get('cover_image'), None
 
 
-async def _send_if_requested(post, send_telegram):
-    if send_telegram and post['is_published'] and not post['telegram_message_id']:
-        sent = await send_news_to_telegram(post)
-        return sent is not None
-    return True
-
-
 @router.get('', name='admin_news')
 async def news_list(
     request: Request, error: str = '', created: int = 0, updated: int = 0,
     session=Depends(require_admin),
 ):
     message = (
-        f'HoYoverse: добавлено черновиков — {created}, обновлено — {updated}.'
+        f'HoYoverse: добавлено публикаций — {created}, обновлено — {updated}.'
         if created or updated else ''
     )
     return templates.TemplateResponse(
@@ -113,7 +103,6 @@ async def news_create(
     cover_alt: str = Form(''),
     tags: str = Form(''),
     is_published: bool = Form(False),
-    send_telegram: bool = Form(False),
     remove_cover: bool = Form(False),
     photo: UploadFile | None = File(None),
     session=Depends(require_admin),
@@ -127,7 +116,7 @@ async def news_create(
     saved_photo = None
     try:
         post['cover_image'], saved_photo = await _apply_cover(post, photo, remove_cover)
-        saved = create_news(
+        create_news(
             session['tg_id'], title, summary, content, is_published,
             post['cover_image'], cover_alt, post['tags'],
         )
@@ -137,13 +126,10 @@ async def news_create(
         return templates.TemplateResponse(
             request=request,
             name='admin/news_edit.html',
-            context=_form_context(session, post, str(exc), send_telegram),
+            context=_form_context(session, post, str(exc)),
             status_code=400,
         )
-    sent = await _send_if_requested(saved, send_telegram)
-    return RedirectResponse(
-        '/admin/news' if sent else '/admin/news?error=telegram', status_code=303,
-    )
+    return RedirectResponse('/admin/news', status_code=303)
 
 
 @router.get('/{news_id}/edit', name='admin_news_edit')
@@ -166,7 +152,6 @@ async def news_update(
     cover_alt: str = Form(''),
     tags: str = Form(''),
     is_published: bool = Form(False),
-    send_telegram: bool = Form(False),
     remove_cover: bool = Form(False),
     photo: UploadFile | None = File(None),
     session=Depends(require_admin),
@@ -194,15 +179,12 @@ async def news_update(
         return templates.TemplateResponse(
             request=request,
             name='admin/news_edit.html',
-            context=_form_context(session, post, str(exc), send_telegram),
+            context=_form_context(session, post, str(exc)),
             status_code=400,
         )
     if current['cover_image'] != saved['cover_image']:
         _delete_cover(current['cover_image'])
-    sent = await _send_if_requested(saved, send_telegram)
-    return RedirectResponse(
-        '/admin/news' if sent else '/admin/news?error=telegram', status_code=303,
-    )
+    return RedirectResponse('/admin/news', status_code=303)
 
 
 @router.post('/{news_id}/delete', name='admin_news_delete')
@@ -220,18 +202,3 @@ async def news_delete(
         if post:
             _delete_cover(post['cover_image'])
     return RedirectResponse('/admin/news', status_code=303)
-
-
-@router.post('/{news_id}/telegram', name='admin_news_telegram')
-async def news_telegram(
-    news_id: int,
-    session=Depends(require_admin),
-    _=Depends(csrf_protect),
-):
-    post = get_admin_news(news_id)
-    if not post:
-        raise HTTPException(status_code=404, detail='Новость не найдена')
-    sent = await _send_if_requested(post, True)
-    return RedirectResponse(
-        '/admin/news' if sent else '/admin/news?error=telegram', status_code=303,
-    )

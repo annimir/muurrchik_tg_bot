@@ -726,7 +726,7 @@ th { color: var(--gold); font-size: .78rem; letter-spacing: .08em; text-transfor
     *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; }
 }
 
-.news-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.news-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 16px; }
 .news-card { overflow: hidden; padding: 0; }
 .news-card-cover { display: block; }
 .news-card-cover img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
@@ -737,7 +737,7 @@ th { color: var(--gold); font-size: .78rem; letter-spacing: .08em; text-transfor
 .news-card h2 { margin: 0; font-size: 1.3rem; }
 .news-card h2 a { color: var(--gold-light); }
 .news-card p { flex: 1; margin: 0; color: var(--muted); }
-.news-tag-filter { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; color: var(--muted); }
+.news-game-filter, .news-tag-filter { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; color: var(--muted); }
 .badge.is-selected { border-color: var(--teal); color: var(--teal); }
 .home-news { margin: 34px 0; }
 .news-detail { max-width: 900px; margin: 0 auto; }
@@ -748,6 +748,9 @@ th { color: var(--gold); font-size: .78rem; letter-spacing: .08em; text-transfor
 .news-detail-summary { color: var(--gold-light); font-size: 1.15rem; font-weight: 600; }
 .news-detail-content { overflow-wrap: anywhere; line-height: 1.75; }
 .news-detail-content img { display: block; max-width: 100%; height: auto; margin: 18px auto; border-radius: 8px; }
+.news-video { margin: 18px 0; overflow: hidden; border-radius: 8px; background: #050b14; }
+.news-video video { width: 100%; max-height: 80vh; }
+.news-video iframe { display: block; width: 100%; aspect-ratio: 16 / 9; border: 0; }
 .news-detail-content h2 { margin-top: 28px; font-size: 1.45rem; }
 .news-detail-content ul { padding-left: 24px; }
 .news-detail-content blockquote { margin: 18px 0; padding: 8px 16px; border-left: 3px solid var(--gold); color: var(--muted); background: rgba(216,188,114,.05); }
