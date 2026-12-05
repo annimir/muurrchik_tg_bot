@@ -13,7 +13,9 @@ class NewsMarkdownTests(unittest.TestCase):
 
         source = (
             '## Заголовок\n**Жирный** *курсив* __подчёркивание__ ~~зачёркивание~~ '
-            '[ссылка](https://example.com) <script>alert(1)</script>\n- пункт'
+            '[ссылка](https://example.com) <script>alert(1)</script>\n'
+            '[Видео из публикации](https://example.com/video.mp4)\n'
+            '[Видео из публикации](https://www.youtube.com/embed/v-8PXQzDsRg?enablejsapi=1)\n- пункт'
         )
         rendered = render_news_markdown(source)
         self.assertIn('<h2>Заголовок</h2>', rendered)
@@ -22,6 +24,8 @@ class NewsMarkdownTests(unittest.TestCase):
         self.assertIn('<u>подчёркивание</u>', rendered)
         self.assertIn('<s>зачёркивание</s>', rendered)
         self.assertIn('<a href="https://example.com">ссылка</a>', rendered)
+        self.assertIn('<video src="https://example.com/video.mp4" controls preload="metadata"', rendered)
+        self.assertIn('<iframe src="https://www.youtube-nocookie.com/embed/v-8PXQzDsRg?autoplay=0&amp;rel=0"', rendered)
         self.assertIn('<ul><li>пункт</li></ul>', rendered)
         self.assertNotIn('<script>', rendered)
         self.assertIn('&lt;script&gt;', rendered)
@@ -125,7 +129,7 @@ class AccountNewsIntegrationTests(PostgresTestCase):
         )
         self.assertIn('adventure', response.text)
 
-    def test_news_admin_public_home_and_telegram_action(self):
+    def test_news_admin_public_home_without_telegram_delivery(self):
         response = self.client.post('/admin/news/new', data={
             'title': 'Черновик обновления', 'summary': 'Кратко об изменениях',
             'content': 'Полный текст новости', 'csrf_token': self.csrf,
@@ -146,11 +150,11 @@ class AccountNewsIntegrationTests(PostgresTestCase):
             )
         self.assertEqual(synced.status_code, 303)
         sync.assert_awaited_once()
-        self.assertIn('добавлено черновиков — 2', self.client.get(synced.headers['location']).text)
+        self.assertIn('добавлено публикаций — 2', self.client.get(synced.headers['location']).text)
 
         image = Path('web/static/tierlists/characters/furina.webp').read_bytes()
         with patch(
-            'web.routes.news_admin.send_news_to_telegram',
+            'services.news_notifications.send_news_to_telegram',
             new=AsyncMock(return_value={'telegram_message_id': 42}),
         ) as send:
             response = self.client.post(
@@ -165,10 +169,11 @@ class AccountNewsIntegrationTests(PostgresTestCase):
                 follow_redirects=False,
             )
         self.assertEqual(response.status_code, 303, response.text)
-        send.assert_awaited_once()
+        send.assert_not_awaited()
         post = get_admin_news(1)
         self.assertEqual(post['tags'], ['обновление', 'лк'])
         self.assertTrue(post['cover_image'].startswith('/media/news/'))
+        self.assertNotIn('/telegram', self.client.get('/admin/news').text)
         self.assertIn('Большое обновление', self.client.get('/news').text)
         self.assertIn('#обновление', self.client.get('/news').text)
         self.assertIn('player', self.client.get('/news').text)

@@ -19,7 +19,7 @@
     <div class="stat-card"><strong>{{ stats.characters }}</strong><span>персонажей</span></div>
 </section>
 {% if latest_news %}<section class="home-news"><div class="section-heading"><div><div class="eyebrow">Объявления</div><h2>Новости сообщества</h2></div><a href="/news">Все новости <span aria-hidden="true">→</span></a></div><div class="news-grid">{% for post in latest_news %}{{ news_card(post) }}{% endfor %}</div></section>{% endif %}
-{% if game_news %}<section class="home-news"><div class="section-heading"><div><div class="eyebrow">HoYoverse</div><h2>Последние новости игр</h2></div><a href="/news?tag=HoYoLAB">Все новости игр <span aria-hidden="true">→</span></a></div><div class="news-grid">{% for post in game_news %}{{ news_card(post) }}{% endfor %}</div></section>{% endif %}
+{% if game_news %}<section class="home-news"><div class="section-heading"><div><div class="eyebrow">HoYoverse</div></div><a href="/news?tag=HoYoLAB">Все новости игр <span aria-hidden="true">→</span></a></div><div class="news-grid">{% for post in game_news %}{{ news_card(post) }}{% endfor %}</div></section>{% endif %}
 <section class="section-heading">
     <div><div class="eyebrow">Свежие страницы</div><h2>Недавно добавленное</h2></div>
     <a href="/media">Вся коллекция <span aria-hidden="true">→</span></a>

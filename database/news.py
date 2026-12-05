@@ -48,12 +48,17 @@ def _public_select():
     '''
 
 
-def list_public_news(limit=None, tag=''):
+def list_public_news(limit=None, tag='', game=''):
     query = _public_select() + ' WHERE n.is_published'
     params = []
     if tag:
         query += ' AND %s = ANY(n.tags)'
         params.append(tag)
+    if game == 'community':
+        query += ' AND n.external_id IS NULL'
+    elif game:
+        query += ' AND n.external_game = %s'
+        params.append(game)
     query += ' ORDER BY n.published_at DESC, n.id DESC'
     if limit is not None:
         query += ' LIMIT %s'
@@ -68,21 +73,24 @@ def list_home_news():
             ORDER BY n.published_at DESC, n.id DESC LIMIT 3
         ''',
     ).all()
-    game_codes = ['genshin', 'hsr', 'hi3', 'petitplanet']
+    game_codes = ['genshin', 'hsr', 'zzz', 'hi3', 'petitplanet']
     game_rows = db(
         '''
-        SELECT DISTINCT ON (n.external_game) n.*, u.id AS author_id, u.tag AS author_tag
-        FROM news_posts n LEFT JOIN users u ON u.tg_id = n.created_by
-        WHERE n.is_published AND n.external_game = ANY(%s)
-        ORDER BY n.external_game, n.published_at DESC, n.id DESC
+        WITH ranked AS (
+            SELECT n.*, u.id AS author_id, u.tag AS author_tag,
+                row_number() OVER (
+                    PARTITION BY n.external_game
+                    ORDER BY n.published_at DESC, n.id DESC
+                ) AS game_position
+            FROM news_posts n LEFT JOIN users u ON u.tg_id = n.created_by
+            WHERE n.is_published AND n.external_game = ANY(%s)
+        )
+        SELECT * FROM ranked WHERE game_position <= 2
+        ORDER BY array_position(%s, external_game), published_at DESC, id DESC
         ''',
-        (game_codes,),
+        (game_codes, game_codes),
     ).all()
-    by_game = {row['external_game']: row for row in game_rows}
-    return {
-        'admin': admin_news,
-        'games': [by_game[code] for code in game_codes if code in by_game],
-    }
+    return {'admin': admin_news, 'games': game_rows}
 
 
 def get_public_news(news_id):
@@ -202,7 +210,7 @@ def import_external_news(post):
         ('hoyolab', external_id),
     ).one()
     if existing and (
-        existing['is_published'] or modified_at <= existing['external_last_modified']
+        existing['is_published'] and modified_at <= existing['external_last_modified']
     ):
         return existing, 'unchanged'
 
@@ -212,13 +220,14 @@ def import_external_news(post):
             UPDATE news_posts SET title = %s, summary = %s, content = %s,
                 cover_image = %s, cover_alt = %s, tags = %s, external_url = %s,
                 external_category = %s, external_created_at = %s,
-                external_last_modified = %s, updated_at = now()
-            WHERE id = %s AND is_published = FALSE RETURNING *
+                external_last_modified = %s, is_published = TRUE,
+                published_at = COALESCE(published_at, to_timestamp(%s)), updated_at = now()
+            WHERE id = %s RETURNING *
             ''',
             (
                 title, summary, content, post.get('cover_image') or None, cover_alt or None,
                 tags, post['external_url'], post['external_category'], created_at, modified_at,
-                existing['id'],
+                created_at, existing['id'],
             ),
         ).one()
         if row is None:
@@ -233,7 +242,7 @@ def import_external_news(post):
             cover_image, cover_alt, tags, external_source, external_id, external_url,
             external_game, external_category, external_created_at, external_last_modified
         ) VALUES (
-            %s, %s, %s, FALSE, %s, NULL, %s, %s, %s, 'hoyolab', %s, %s, %s, %s, %s, %s
+            %s, %s, %s, TRUE, %s, NULL, %s, %s, %s, 'hoyolab', %s, %s, %s, %s, %s, %s
         )
         ON CONFLICT (external_source, external_id) WHERE external_id IS NOT NULL DO NOTHING
         RETURNING *
