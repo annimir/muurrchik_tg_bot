@@ -60,6 +60,20 @@ class AccountPasswordIntegrationTests(PostgresTestCase):
         self.assertEqual(response.status_code, expected, response.text)
         return response
 
+    def test_telegram_onboarding_saves_password_and_returns_to_target(self):
+        page = self.client.get('/account/security?setup=1&next=/wishes')
+        self.assertIn('Настройте резервный вход', page.text)
+        response = self.client.post('/account/security/password', data={
+            'csrf_token': self.csrf, 'setup': '1', 'next_page': '/wishes',
+            'login': 'reserve_login', 'new_password': 'длинная фраза без VPN',
+            'confirm_password': 'длинная фраза без VPN',
+        }, follow_redirects=False)
+        self.assertEqual(response.status_code, 303)
+        self.assertEqual(response.headers['location'], '/wishes')
+        with patch('web.auth.verify_telegram_login', return_value=True):
+            repeated = self.client.get('/wishes/login/telegram', params={'id': 100}, follow_redirects=False)
+        self.assertEqual(repeated.headers['location'], '/wishes')
+
     def test_password_opens_the_same_account_and_revokes_other_sessions(self):
         from database.auth import token_digest
         from web.auth import SESSION_COOKIE, create_admin_session

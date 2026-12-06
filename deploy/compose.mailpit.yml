@@ -6,10 +6,18 @@ services:
       - "127.0.0.1:8025:8025"
     volumes:
       - mailpit_data:/data
+    networks:
+      - default
+      - paimon
     logging:
       options:
         max-size: "10m"
         max-file: "3"
+
+networks:
+  paimon:
+    external: true
+    name: paimon_default
 
 volumes:
   mailpit_data:

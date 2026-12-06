@@ -323,7 +323,7 @@ class WishWebIntegrationTests(PostgresTestCase):
                     'id': 200, 'username': 'new_player', 'first_name': 'New',
                 }, follow_redirects=False)
             self.assertEqual(response.status_code, 303)
-            self.assertEqual(response.headers['location'], '/wishes')
+            self.assertEqual(response.headers['location'], '/account/security?setup=1&next=%2Fwishes')
             page = client.get('/wishes')
 
         self.assertEqual(page.status_code, 200)

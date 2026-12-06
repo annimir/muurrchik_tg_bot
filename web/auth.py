@@ -1,6 +1,7 @@
 import hashlib
 import hmac
 import time
+from urllib.parse import urlencode
 
 from fastapi import HTTPException, Request
 from fastapi.responses import RedirectResponse
@@ -111,6 +112,11 @@ def create_telegram_login_response(data, bot_token, target, admin_only=False):
         tag = data.get('username') or full_name or str(tg_id)
         ensure_user(tg_id, tag)
     token, _ = create_admin_session(tg_id)
+    from database.password_auth import get_password_credentials
+
+    user = get_user_by_tg_id(tg_id)
+    if not get_password_credentials(user['id']):
+        target = '/account/security?' + urlencode({'setup': '1', 'next': target})
     response = RedirectResponse(target, status_code=303)
     set_session_cookie(response, token)
     return response

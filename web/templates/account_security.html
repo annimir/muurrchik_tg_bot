@@ -3,12 +3,16 @@
 {% block content %}
 <section class="panel account-security">
     <div class="eyebrow">Безопасность аккаунта</div>
-    <h1>Способы входа</h1>
-    <p>Telegram уже привязан к этому профилю. Пароль необязателен: он позволяет входить в тот же аккаунт без Telegram.</p>
+    <h1>{{ 'Настройте резервный вход' if setup_mode else 'Способы входа' }}</h1>
+    {% if setup_mode %}
+    <div class="form-success">Telegram подтверждён. Теперь задайте логин и пароль, чтобы входить в этот же профиль без Telegram. После сохранения вы вернётесь в исходный раздел.</div>
+    {% endif %}
+    {% if not setup_mode %}<p>Telegram уже привязан к этому профилю. Пароль необязателен: он позволяет входить в тот же аккаунт без Telegram.</p>{% endif %}
     {% if success %}<div class="form-success">{{ success }}</div>{% endif %}
     {% if error %}<div class="form-error">{{ error }}</div>{% endif %}
     <form class="admin-form login-form" method="post" action="/account/security/password">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        {% if setup_mode %}<input type="hidden" name="setup" value="1"><input type="hidden" name="next_page" value="{{ next_page }}">{% endif %}
         <h2>Логин и пароль</h2>
         {% if credentials %}<p>Текущий логин: <strong>{{ credentials.login }}</strong></p>{% endif %}
         <label>Логин<input name="login" type="text" required minlength="3" maxlength="32" autocomplete="username" value="{{ credentials.login if credentials else '' }}"></label>
@@ -16,7 +20,7 @@
         <label>{{ 'Новый пароль' if credentials else 'Пароль' }}<input name="new_password" type="password" required minlength="15" maxlength="128" autocomplete="new-password"></label>
         <label>Повторите пароль<input name="confirm_password" type="password" required minlength="15" maxlength="128" autocomplete="new-password"></label>
         <small>Не менее 15 символов. Можно использовать пробелы и менеджер паролей.</small>
-        <button class="button" type="submit">{{ 'Сменить пароль' if credentials else 'Добавить вход с паролем' }}</button>
+        <button class="button" type="submit">{{ 'Сохранить и продолжить' if setup_mode else ('Сменить пароль' if credentials else 'Добавить вход с паролем') }}</button>
     </form>
     <form class="admin-form login-form" method="post" action="/account/security/email">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">

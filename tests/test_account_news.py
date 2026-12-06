@@ -99,7 +99,7 @@ class AccountNewsIntegrationTests(PostgresTestCase):
                 follow_redirects=False,
             )
         self.assertEqual(login.status_code, 303)
-        self.assertEqual(login.headers['location'], '/account')
+        self.assertEqual(login.headers['location'], '/account/security?setup=1&next=%2Faccount')
         self.assertEqual(self.client.get('/account').status_code, 200)
 
     def test_persistent_sessions_are_renewed_and_revoked_on_the_server(self):
