@@ -49,6 +49,7 @@ def _verify_preauth(request, payload):
         raise HTTPException(status_code=403, detail='Обновите страницу входа и повторите попытку')
 
 
+@router.post('/api/auth/passkeys/register/options')
 @router.post('/account/security/passkeys/register/options')
 async def passkey_registration_options(request: Request):
     session = _session_or_403(request)
@@ -76,6 +77,7 @@ async def passkey_registration_options(request: Request):
     return {'state': state, 'publicKey': json.loads(options_to_json(options))}
 
 
+@router.post('/api/auth/passkeys/register/verify')
 @router.post('/account/security/passkeys/register/verify')
 async def passkey_registration_verify(request: Request):
     session = _session_or_403(request)
@@ -100,6 +102,7 @@ async def passkey_registration_verify(request: Request):
     return {'credential': saved, 'passkeys': list_passkeys(session['user_id'])}
 
 
+@router.post('/api/auth/passkeys/delete')
 @router.post('/account/security/passkeys/delete')
 async def passkey_delete(request: Request):
     session = _session_or_403(request)
@@ -119,6 +122,7 @@ async def passkey_delete(request: Request):
     return {'passkeys': list_passkeys(session['user_id'])}
 
 
+@router.post('/api/auth/passkeys/login/options')
 @router.post('/login/passkey/options')
 async def passkey_login_options(request: Request):
     payload = await request.json()
@@ -138,6 +142,7 @@ async def passkey_login_options(request: Request):
     return {'state': state, 'publicKey': json.loads(options_to_json(options))}
 
 
+@router.post('/api/auth/passkeys/login/verify')
 @router.post('/login/passkey/verify')
 async def passkey_login_verify(request: Request):
     payload = await request.json()

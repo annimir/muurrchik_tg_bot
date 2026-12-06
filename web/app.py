@@ -10,7 +10,7 @@ from fastapi.staticfiles import StaticFiles
 from web.auth import SESSION_COOKIE, read_admin_session, set_session_cookie
 from web.rendering import templates
 from web.routes import (
-    account, admin, api_calendar_external, api_catalog, api_v1, authentication, calendar,
+    account, admin, api_calendar_external, api_catalog, api_v1, auth_api, authentication, calendar,
     calendar_activity, news, news_admin, passkeys, public, tierlist_catalog_admin, tierlists, wishes,
 )
 
@@ -41,6 +41,7 @@ def create_app():
     app.include_router(api_calendar_external.router)
     app.include_router(api_catalog.router)
     app.include_router(public.router)
+    app.include_router(auth_api.router)
     app.include_router(authentication.router)
     app.include_router(passkeys.router)
     app.include_router(admin.router)

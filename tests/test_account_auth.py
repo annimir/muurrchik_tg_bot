@@ -108,6 +108,28 @@ class AccountPasswordIntegrationTests(PostgresTestCase):
         })
         self.assertIn('Не удалось подтвердить', reused.text)
 
+    def test_json_auth_api_uses_same_session_and_hides_telegram_id(self):
+        self.create_password()
+        self.client.cookies.clear()
+        preauth = self.client.post('/api/auth/preauth')
+        self.assertEqual(preauth.status_code, 200)
+        response = self.client.post('/api/auth/password', json={
+            'preauth_token': preauth.json()['preauthToken'], 'next': '/account',
+            'admin_only': False, 'login': 'reserve_login', 'password': 'длинная фраза без VPN',
+        })
+        self.assertEqual(response.status_code, 200, response.text)
+        session = self.client.get('/api/auth/session')
+        self.assertEqual(session.headers['cache-control'], 'no-store')
+        self.assertTrue(session.json()['authenticated'])
+        self.assertEqual(session.json()['user']['id'], str(self.user['id']))
+        self.assertNotIn('tg_id', session.text)
+        self.assertIn('Max-Age=34560000', session.headers['set-cookie'])
+        logout = self.client.post(
+            '/api/auth/logout', headers={'X-CSRF-Token': session.json()['csrfToken']},
+        )
+        self.assertEqual(logout.status_code, 200)
+        self.assertFalse(self.client.get('/api/auth/session').json()['authenticated'])
+
     def test_invalid_logins_are_generic_and_throttled(self):
         self.create_password()
         self.client.cookies.clear()

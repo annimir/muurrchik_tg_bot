@@ -101,6 +101,17 @@ class PasskeyIntegrationTests(PostgresTestCase):
         })
         self.assertEqual(replay.status_code, 400)
 
+    def test_api_session_serializes_passkey_dates(self):
+        self.register_passkey()
+
+        response = self.client.get('/api/auth/session')
+
+        self.assertEqual(response.status_code, 200, response.text)
+        passkey = response.json()['methods']['passkeys'][0]
+        self.assertIsInstance(passkey['createdAt'], str)
+        self.assertIsNone(passkey['lastUsedAt'])
+        self.assertNotIn('tg_id', response.text)
+
     def test_user_deletes_only_own_passkey(self):
         credential_id = self.register_passkey()
         other = queries.ensure_user(200, 'other')
