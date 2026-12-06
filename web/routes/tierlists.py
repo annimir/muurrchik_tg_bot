@@ -26,6 +26,7 @@ from web.auth import (
     csrf_protect,
     read_admin_session,
 )
+from web.login_pages import render_login_page
 from web.queries import list_games
 from web.rendering import templates
 
@@ -94,18 +95,7 @@ async def tierlists_login(request: Request, next: str = '/tierlists/mine'):
     target = _login_target(next)
     if read_admin_session(request):
         return RedirectResponse(target, status_code=303)
-    auth_url = f'{config.web_public_base_url}/tierlists/login/telegram'
-    if target == '/account':
-        auth_url += '?next=/account'
-    return templates.TemplateResponse(
-        request=request,
-        name='tierlist_login.html',
-        context={
-            'bot_username': config.web_telegram_bot_username,
-            'auth_url': auth_url,
-            'active_page': 'tierlists',
-        },
-    )
+    return render_login_page(request, target, active_page='tierlists')
 
 
 @router.get('/tierlists/login/telegram', name='tierlists_login_telegram')

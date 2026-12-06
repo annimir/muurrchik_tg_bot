@@ -378,6 +378,17 @@ th { color: var(--gold); font-size: .78rem; letter-spacing: .08em; text-transfor
 .login-card { max-width: 620px; margin: 70px auto; padding: 42px; text-align: center; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: var(--shadow); }
 .login-card h1 { font-size: 2.6rem; }
 .telegram-login { display: flex; justify-content: center; min-height: 45px; margin: 28px 0; }
+.login-divider { display: flex; align-items: center; gap: 14px; margin: 24px 0; color: var(--muted); }
+.login-divider::before, .login-divider::after { content: ''; flex: 1; border-top: 1px solid var(--line); }
+.login-form { display: grid; gap: 16px; max-width: 460px; margin: 24px auto; text-align: left; }
+.login-form label { display: grid; gap: 7px; color: var(--muted); }
+.login-form input { width: 100%; box-sizing: border-box; padding: 12px 14px; border: 1px solid var(--line); border-radius: 5px; background: var(--panel-solid); color: var(--text); }
+.login-form .button { justify-self: start; }
+.login-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px 24px; margin-top: 24px; }
+.account-security { max-width: 760px; margin: 40px auto; }
+.recovery-codes { text-align: left; }
+.recovery-codes ol { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 24px; padding-left: 24px; }
+.recovery-codes code { color: var(--text); user-select: all; }
 
 @media (max-width: 900px) {
     .site-header { align-items: flex-start; flex-direction: column; }

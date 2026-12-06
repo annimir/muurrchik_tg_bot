@@ -270,7 +270,7 @@ class WishWebIntegrationTests(PostgresTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.headers['content-type'], 'image/webp')
 
-    def test_wishes_require_telegram_session(self):
+    def test_wishes_require_account_session(self):
         from fastapi.testclient import TestClient
         from web.app import create_app
 
@@ -280,7 +280,9 @@ class WishWebIntegrationTests(PostgresTestCase):
         self.assertEqual(response.status_code, 303)
         self.assertEqual(response.headers['location'], '/wishes/login')
         self.assertEqual(login.status_code, 200)
-        self.assertIn('Войти через Telegram', login.text)
+        self.assertIn('Вход в личный кабинет', login.text)
+        self.assertIn('data-telegram-login=', login.text)
+        self.assertIn('action="/login/password"', login.text)
 
     def test_non_admin_can_pull_but_not_open_admin_controls(self):
         from web.auth import SESSION_COOKIE, create_admin_session

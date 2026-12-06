@@ -55,6 +55,16 @@ def revoke_session(token):
     ).one()
 
 
+def revoke_other_sessions(user_id, current_session_id):
+    db(
+        '''
+        UPDATE auth_sessions SET revoked_at = now()
+        WHERE user_id = %s AND id <> %s AND revoked_at IS NULL
+        ''',
+        (user_id, current_session_id),
+    ).close()
+
+
 def revoke_all_sessions(user_id):
     db(
         'UPDATE auth_sessions SET revoked_at = now() WHERE user_id = %s AND revoked_at IS NULL',

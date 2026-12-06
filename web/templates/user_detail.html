@@ -20,6 +20,7 @@
         <a class="button" href="/wishes">Открыть молитвы</a>
         <a class="button button-secondary" href="/tierlists/new">Создать тирлист</a>
         <a class="button button-quiet" href="/tierlists/mine">Все мои тирлисты</a>
+        <a class="button button-quiet" href="/account/security">Способы входа</a>
         <form method="post" action="/account/logout"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="button button-quiet" type="submit">Выйти</button></form>
         <form method="post" action="/account/sessions/revoke-all"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="button button-quiet" type="submit">Выйти со всех устройств</button></form>
     </div>

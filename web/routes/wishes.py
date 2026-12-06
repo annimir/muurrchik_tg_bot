@@ -14,6 +14,7 @@ from web.auth import (
     create_logout_response, create_telegram_login_response, csrf_protect, read_admin_session,
     require_user,
 )
+from web.login_pages import render_login_page
 from web.rendering import templates
 
 router = APIRouter()
@@ -47,15 +48,7 @@ def _wish_page_context(session, banner_id=None):
 async def wishes_login(request: Request):
     if read_admin_session(request):
         return RedirectResponse('/wishes', status_code=303)
-    return templates.TemplateResponse(
-        request=request,
-        name='wish_login.html',
-        context={
-            'bot_username': config.web_telegram_bot_username,
-            'auth_url': f'{config.web_public_base_url}/wishes/login/telegram',
-            'active_page': 'wishes',
-        },
-    )
+    return render_login_page(request, '/wishes', active_page='wishes')
 
 
 @router.get('/wishes/login/telegram', name='wishes_login_telegram')

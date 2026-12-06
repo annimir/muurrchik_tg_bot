@@ -47,6 +47,7 @@ from web.queries import (
     update_admin_player, update_admin_position, update_admin_tag_status, update_character,
 )
 from web.media import get_media_store
+from web.login_pages import render_login_page
 from web.rendering import templates
 
 router = APIRouter(prefix='/admin')
@@ -56,15 +57,7 @@ router = APIRouter(prefix='/admin')
 async def login(request: Request):
     if read_admin_session(request):
         return RedirectResponse('/admin', status_code=303)
-    return templates.TemplateResponse(
-        request=request,
-        name='admin/login.html',
-        context={
-            'bot_username': config.web_telegram_bot_username,
-            'auth_url': f'{config.web_public_base_url}/admin/login/telegram',
-            'active_page': None,
-        },
-    )
+    return render_login_page(request, '/admin', active_page=None, admin_only=True)
 
 
 @router.get('/login/telegram', name='admin_login_telegram')
