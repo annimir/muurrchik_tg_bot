@@ -283,6 +283,9 @@ class WishWebIntegrationTests(PostgresTestCase):
         self.assertIn('Вход в личный кабинет', login.text)
         self.assertIn('data-telegram-login=', login.text)
         self.assertIn('action="/login/password"', login.text)
+        self.assertIn('Войти через Telegram', login.text)
+        self.assertIn('https://oauth.telegram.org/embed/test_bot?', login.text)
+        self.assertIn('Раньше входили через Telegram?', login.text)
 
     def test_non_admin_can_pull_but_not_open_admin_controls(self):
         from web.auth import SESSION_COOKIE, create_admin_session

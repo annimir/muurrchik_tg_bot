@@ -24,13 +24,23 @@ def render_login_page(
     target = safe_login_target(target, admin_only)
     preauth_token = secrets.token_urlsafe(32)
     query = urlencode({'next': target, 'admin': '1' if admin_only else ''})
+    auth_url = f'{config.web_public_base_url}/login/telegram?{query}'
+    telegram_url = (
+        f'https://oauth.telegram.org/embed/{config.web_telegram_bot_username}?'
+        + urlencode({
+            'origin': config.web_public_base_url.rstrip('/'),
+            'size': 'large', 'userpic': 'true', 'request_access': 'write',
+            'return_to': auth_url,
+        })
+    )
     response = templates.TemplateResponse(
         request=request,
         name='login.html',
         status_code=status_code,
         context={
             'bot_username': config.web_telegram_bot_username,
-            'auth_url': f'{config.web_public_base_url}/login/telegram?{query}',
+            'auth_url': auth_url,
+            'telegram_url': telegram_url,
             'next_page': target,
             'admin_only': admin_only,
             'preauth_token': preauth_token,
