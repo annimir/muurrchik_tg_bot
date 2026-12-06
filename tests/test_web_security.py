@@ -28,6 +28,9 @@ class TelegramLoginTests(unittest.TestCase):
         fields['hash'] = hmac.new(secret, check_string.encode(), hashlib.sha256).hexdigest()
 
         self.assertTrue(verify_telegram_login(fields, bot_token, now=now))
+        self.assertTrue(verify_telegram_login(
+            {**fields, 'next': '/account', 'admin': ''}, bot_token, now=now,
+        ))
         self.assertFalse(verify_telegram_login({**fields, 'id': '200'}, bot_token, now=now))
         self.assertFalse(verify_telegram_login(fields, bot_token, now=now + 601))
 
