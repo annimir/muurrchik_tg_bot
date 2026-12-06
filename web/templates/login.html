@@ -1,6 +1,5 @@
 {% extends 'base.html' %}
 {% block title %}Вход{% endblock %}
-{% block scripts %}<script src="/static/passkeys.js" defer></script>{% endblock %}
 {% block content %}
 <section class="login-card">
     <div class="eyebrow">{{ 'Закрытая область' if admin_only else 'Аккаунт игрока' }}</div>
@@ -9,7 +8,7 @@
     {% if success %}<div class="form-success">{{ success }}</div>{% endif %}
     {% if error %}<div class="form-error">{{ error }}</div>{% endif %}
     {% if bot_username %}
-    <p class="login-migration">Раньше входили через Telegram? Войдите этим способом ещё раз, затем откройте «Способы входа» в ЛК и задайте пароль или passkey.</p>
+    <p class="login-migration">Раньше входили через Telegram? Войдите этим способом ещё раз, затем откройте «Способы входа» в ЛК и задайте резервный пароль.</p>
     <div class="telegram-login">
         <a class="button telegram-fallback" href="{{ telegram_url }}">Войти через Telegram</a>
         <script async src="https://telegram.org/js/telegram-widget.js?22" data-telegram-login="{{ bot_username }}" data-size="large" data-radius="8" data-auth-url="{{ auth_url }}" data-request-access="write"></script>
@@ -17,9 +16,6 @@
     {% else %}
     <div class="form-error">Укажите web.telegram_bot_username в конфигурации сайта.</div>
     {% endif %}
-    <div class="login-divider"><span>или с passkey</span></div>
-    <button class="button passkey-button" type="button" data-passkey-login data-next="{{ next_page }}" data-admin-only="{{ '1' if admin_only else '' }}">Войти с passkey</button>
-    <p class="passkey-status" data-passkey-status role="status"></p>
     <div class="login-divider"><span>или с паролем</span></div>
     <form class="login-form" method="post" action="/login/password">
         <input type="hidden" name="preauth_token" value="{{ preauth_token }}">

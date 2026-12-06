@@ -35,14 +35,12 @@ async def account_page(request: Request):
 
 def _security_page(request, session, recovery_codes=None, error=None):
     from database.password_auth import get_password_credentials
-    from database.passkeys import list_passkeys
 
     return templates.TemplateResponse(
         request=request, name='account_security.html',
         context={
             'credentials': get_password_credentials(session['user_id']),
             'recovery_codes': recovery_codes,
-            'passkeys': list_passkeys(session['user_id']),
             'error': error,
             'csrf_token': session['csrf'],
             'active_page': 'account',

@@ -320,7 +320,11 @@ Frontend PR #22 влит merge `e5aa9f4`, production deploy успешен. `/ch
 
 6.12.2026 пользователь обнаружил, что при отсутствии настроенного пароля экран показывает только логин/пароль и passkey. Причины: старый интерфейс полагался на внешний `telegram.org/js/telegram-widget.js`, который не загружался, а React скрывал Telegram-ссылку при пустом `VITE_LEGACY_SITE_URL`. Добавлена явная ссылка `https://oauth.telegram.org/embed/{bot}` с `origin`, `return_to` и прежней HMAC-проверкой callback; если штатный iframe появляется, fallback скрывается через CSS. React в dev использует `http://localhost:8000/login?next=/account`, production по-прежнему получает legacy URL из workflow. Оба экрана объясняют: существующему пользователю нужно ещё раз войти через Telegram, затем задать пароль/passkey в «Способах входа». Полностью нерешённый случай остаётся только для человека без доступа к Telegram и без заранее настроенного резервного способа — ему нужен отдельный admin recovery. Проверены фактический DOM старого и React экранов, backend login integration, Ruff, 135 frontend-тестов, typecheck/build. Локальные серверы оставлены запущенными.
 
-### 27. Список следующих задач
+### 27. Passkeys исключены по решению владельца
+
+6.12.2026 после ручного тестирования пользователь решил, что passkeys не соответствуют нужному сценарию. Функция полностью удалена до публикации: `webauthn` и его транзитивные зависимости убраны из Docker build, удалены backend routes/database helpers/static JS и React `src/data/passkeys.ts`, WebAuthn API aliases, обе схемы `auth_passkey_*`, кнопки/настройки в старом и React `/account`. Конфиги `passkey_rp_id`/`passkey_origins` больше не нужны. Локальные таблицы в `bot_db` и `test_bot_ci` удалены; production passkeys никогда не разворачивался. Сохранены Telegram с явным fallback, необязательные логин/пароль, Argon2id, одноразовые коды, rate limiting, постоянные отзываемые сессии и same-origin `/api/auth`. Предыдущие разделы 24–25 фиксируют историческую реализацию, не текущее поведение. Проверки: 180 backend-тестов и Ruff, 135 frontend-тестов, typecheck/build, Docker build. Фактический DOM обоих локальных экранов содержит Telegram и пароль без passkey; удалённые endpoints отвечают 404. Локальные frontend-серверы оставлены запущенными.
+
+### 28. Список следующих задач
 
 1. **Качество данных:**
    - заменить заглушки изображений на реальные аватары;

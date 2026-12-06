@@ -1,6 +1,5 @@
 {% extends 'base.html' %}
 {% block title %}Способы входа{% endblock %}
-{% block scripts %}<script src="/static/passkeys.js" defer></script>{% endblock %}
 {% block content %}
 <section class="panel account-security">
     <div class="eyebrow">Безопасность аккаунта</div>
@@ -32,19 +31,6 @@
         <button class="button button-secondary" type="submit">Перевыпустить коды</button>
     </form>
     {% endif %}
-    <section class="passkey-settings" data-passkey-settings data-csrf="{{ csrf_token }}">
-        <h2>Passkeys</h2>
-        <p>Входите по биометрии, PIN-коду устройства или ключу безопасности. Можно добавить несколько passkeys.</p>
-        <ul class="passkey-list" data-passkey-list>
-            {% for passkey in passkeys %}
-            <li data-passkey-item="{{ passkey.credential_id }}"><span>{{ passkey.nickname }}</span><button class="button button-quiet" type="button" data-passkey-delete="{{ passkey.credential_id }}">Удалить</button></li>
-            {% endfor %}
-        </ul>
-        <label>Название нового ключа<input type="text" maxlength="64" value="Мой passkey" data-passkey-name></label>
-        {% if credentials %}<label>Текущий пароль для удаления ключа<input type="password" maxlength="128" autocomplete="current-password" data-passkey-current-password></label>{% endif %}
-        <button class="button button-secondary" type="button" data-passkey-register>Добавить passkey</button>
-        <p class="passkey-status" data-passkey-settings-status role="status"></p>
-    </section>
     <a class="text-link" href="/account">Вернуться в личный кабинет</a>
 </section>
 {% endblock %}

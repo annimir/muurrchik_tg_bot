@@ -6,7 +6,6 @@ from fastapi.responses import JSONResponse
 
 from config.config import config
 from database.auth import revoke_all_sessions, revoke_other_sessions, revoke_session
-from database.passkeys import list_passkeys
 from database.password_auth import (
     InvalidCredentialsError, TooManyAttemptsError, authenticate_password,
     get_password_credentials, regenerate_recovery_codes, reset_password_with_recovery,
@@ -49,16 +48,6 @@ def _session_payload(session):
             'telegram': True,
             'password': bool(credentials),
             'login': credentials['login'] if credentials else None,
-            'passkeys': [
-                {
-                    'id': item['credential_id'],
-                    'nickname': item['nickname'],
-                    'backedUp': item['backed_up'],
-                    'createdAt': item['created_at'].isoformat(),
-                    'lastUsedAt': item['last_used_at'].isoformat() if item['last_used_at'] else None,
-                }
-                for item in list_passkeys(session['user_id'])
-            ],
         },
     }
 

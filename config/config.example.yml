@@ -29,5 +29,3 @@ web:
   public_base_url: "http://localhost:8000"
   telegram_bot_username: "your_bot_username"
   secure_cookies: false
-  passkey_rp_id: "localhost"
-  passkey_origins: ["http://localhost:8000"]

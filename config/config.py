@@ -1,5 +1,4 @@
 from pathlib import Path
-from urllib.parse import urlsplit
 import os
 import yaml
 
@@ -45,12 +44,6 @@ class Config:
         self.web_public_base_url: str = web.get("public_base_url", "http://localhost:8000")
         self.web_telegram_bot_username: str = web.get("telegram_bot_username", "")
         self.web_secure_cookies: bool = web.get("secure_cookies", False)
-        self.web_passkey_rp_id: str = web.get(
-            "passkey_rp_id", urlsplit(self.web_public_base_url).hostname or "localhost",
-        )
-        self.web_passkey_origins: list[str] = web.get(
-            "passkey_origins", [self.web_public_base_url.rstrip("/")],
-        )
 
 
 def load_config() -> Config:
