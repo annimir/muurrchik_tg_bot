@@ -1,5 +1,6 @@
 {% extends 'base.html' %}
 {% block title %}Вход{% endblock %}
+{% block scripts %}<script src="/static/passkeys.js" defer></script>{% endblock %}
 {% block content %}
 <section class="login-card">
     <div class="eyebrow">{{ 'Закрытая область' if admin_only else 'Аккаунт игрока' }}</div>
@@ -14,6 +15,9 @@
     {% else %}
     <div class="form-error">Укажите web.telegram_bot_username в конфигурации сайта.</div>
     {% endif %}
+    <div class="login-divider"><span>или с passkey</span></div>
+    <button class="button passkey-button" type="button" data-passkey-login data-next="{{ next_page }}" data-admin-only="{{ '1' if admin_only else '' }}">Войти с passkey</button>
+    <p class="passkey-status" data-passkey-status role="status"></p>
     <div class="login-divider"><span>или с паролем</span></div>
     <form class="login-form" method="post" action="/login/password">
         <input type="hidden" name="preauth_token" value="{{ preauth_token }}">

@@ -71,6 +71,13 @@ async def csrf_protect(request: Request):
         raise HTTPException(status_code=403, detail='Недействительный CSRF-токен')
 
 
+async def csrf_protect_json(request: Request):
+    session = read_admin_session(request)
+    token = request.headers.get('x-csrf-token', '')
+    if not session or not hmac.compare_digest(token, session['csrf']):
+        raise HTTPException(status_code=403, detail='Недействительный CSRF-токен')
+
+
 def verify_telegram_login(data, bot_token, now=None):
     fields = {key: value for key, value in data.items() if key != 'hash'}
     received_hash = data.get('hash', '')

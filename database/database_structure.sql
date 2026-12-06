@@ -54,6 +54,35 @@ CREATE TABLE IF NOT EXISTS auth_login_attempts (
     locked_until         TIMESTAMPTZ
 );
 
+CREATE TABLE IF NOT EXISTS auth_passkey_credentials (
+    id                   BIGSERIAL PRIMARY KEY,
+    user_id              INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    credential_id        TEXT NOT NULL UNIQUE,
+    public_key           BYTEA NOT NULL,
+    sign_count           BIGINT NOT NULL DEFAULT 0,
+    nickname             TEXT NOT NULL,
+    backed_up            BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at           TIMESTAMPTZ NOT NULL DEFAULT now(),
+    last_used_at         TIMESTAMPTZ
+);
+
+CREATE INDEX IF NOT EXISTS auth_passkey_credentials_user_idx
+    ON auth_passkey_credentials (user_id, created_at);
+
+CREATE TABLE IF NOT EXISTS auth_passkey_challenges (
+    id                   TEXT PRIMARY KEY,
+    user_id              INTEGER REFERENCES users(id) ON DELETE CASCADE,
+    purpose              VARCHAR(16) NOT NULL,
+    challenge            TEXT NOT NULL,
+    target               TEXT,
+    admin_only           BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at           TIMESTAMPTZ NOT NULL DEFAULT now(),
+    consumed_at          TIMESTAMPTZ
+);
+
+CREATE INDEX IF NOT EXISTS auth_passkey_challenges_created_idx
+    ON auth_passkey_challenges (created_at);
+
 CREATE TABLE IF NOT EXISTS user_titles (
     id         SERIAL PRIMARY KEY,
     user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
