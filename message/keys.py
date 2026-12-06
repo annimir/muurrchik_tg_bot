@@ -385,3 +385,6 @@ assist_button_custom = 'assist.buttonCustom'
 assist_button_confirm = 'assist.buttonConfirm'
 assist_button_reject = 'assist.buttonReject'
 assist_button_complete = 'assist.buttonComplete'
+
+recovery_confirmed = 'recovery.confirmed'
+recovery_invalid = 'recovery.invalid'

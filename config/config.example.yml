@@ -23,8 +23,8 @@ hoyoverse_news:
   check_interval_seconds: 900
 
 web:
-  secret_key: "REPLACE_WITH_LONG_RANDOM_SECRET"
-  session_ttl_seconds: 28800
+  session_cookie_max_age_seconds: 34560000
+  session_touch_interval_seconds: 300
   media_cache_dir: "data/media"
   public_base_url: "http://localhost:8000"
   telegram_bot_username: "your_bot_username"

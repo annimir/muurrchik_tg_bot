@@ -89,6 +89,11 @@ async def helper_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if context.args and context.args[0].startswith('restore_'):
+        from handlers.users.recovery import telegram_recovery_start
+
+        await telegram_recovery_start(update, context)
+        return
     tg_user = update.effective_user
     db_user = ensure_user(tg_user.id, tg_user.username or tg_user.full_name)
     if get_helper_profile(db_user['id']):

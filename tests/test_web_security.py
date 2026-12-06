@@ -5,17 +5,17 @@ import types
 import unittest
 from unittest.mock import patch
 
-from fastapi import Request
+from fastapi import Response
 
 from web.charts import build_daily_bars, build_line_chart, build_pie_chart
 from web.rendering import media_caption, media_url
 
 config_module = types.ModuleType('config.config')
 config_module.config = types.SimpleNamespace(
-    web_secret_key='test-secret-key', web_session_ttl_seconds=28800,
+    web_session_cookie_max_age_seconds=34560000, web_secure_cookies=False,
 )
 with patch.dict(sys.modules, {'config.config': config_module}):
-    from web.auth import SESSION_COOKIE, create_admin_session, read_admin_session, verify_telegram_login
+    from web.auth import SESSION_COOKIE, set_session_cookie, verify_telegram_login
 
 
 class TelegramLoginTests(unittest.TestCase):
@@ -31,17 +31,15 @@ class TelegramLoginTests(unittest.TestCase):
         self.assertFalse(verify_telegram_login({**fields, 'id': '200'}, bot_token, now=now))
         self.assertFalse(verify_telegram_login(fields, bot_token, now=now + 601))
 
-    def test_signed_session_roundtrip(self):
-        token, csrf = create_admin_session(100)
-        request = Request({
-            'type': 'http',
-            'headers': [(b'cookie', f'{SESSION_COOKIE}={token}'.encode())],
-        })
+    def test_session_cookie_is_persistent_and_http_only(self):
+        response = Response()
+        set_session_cookie(response, 'opaque-token')
 
-        session = read_admin_session(request)
-
-        self.assertEqual(session['tg_id'], 100)
-        self.assertEqual(session['csrf'], csrf)
+        cookie = response.headers['set-cookie']
+        self.assertIn(f'{SESSION_COOKIE}=opaque-token', cookie)
+        self.assertIn('Max-Age=34560000', cookie)
+        self.assertIn('HttpOnly', cookie)
+        self.assertIn('SameSite=lax', cookie)
 
 
 class ChartTests(unittest.TestCase):

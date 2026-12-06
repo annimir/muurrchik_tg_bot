@@ -270,7 +270,7 @@ class WishWebIntegrationTests(PostgresTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.headers['content-type'], 'image/webp')
 
-    def test_wishes_require_telegram_session(self):
+    def test_wishes_require_account_session(self):
         from fastapi.testclient import TestClient
         from web.app import create_app
 
@@ -280,7 +280,12 @@ class WishWebIntegrationTests(PostgresTestCase):
         self.assertEqual(response.status_code, 303)
         self.assertEqual(response.headers['location'], '/wishes/login')
         self.assertEqual(login.status_code, 200)
+        self.assertIn('Вход в личный кабинет', login.text)
+        self.assertIn('data-telegram-login=', login.text)
+        self.assertIn('action="/login/password"', login.text)
         self.assertIn('Войти через Telegram', login.text)
+        self.assertIn('https://oauth.telegram.org/embed/test_bot?', login.text)
+        self.assertIn('Раньше входили через Telegram?', login.text)
 
     def test_non_admin_can_pull_but_not_open_admin_controls(self):
         from web.auth import SESSION_COOKIE, create_admin_session
@@ -313,12 +318,12 @@ class WishWebIntegrationTests(PostgresTestCase):
         from web.app import create_app
 
         with TestClient(create_app()) as client:
-            with patch('web.routes.wishes.verify_telegram_login', return_value=True):
+            with patch('web.auth.verify_telegram_login', return_value=True):
                 response = client.get('/wishes/login/telegram', params={
                     'id': 200, 'username': 'new_player', 'first_name': 'New',
                 }, follow_redirects=False)
             self.assertEqual(response.status_code, 303)
-            self.assertEqual(response.headers['location'], '/wishes')
+            self.assertEqual(response.headers['location'], '/account/security?setup=1&next=%2Fwishes')
             page = client.get('/wishes')
 
         self.assertEqual(page.status_code, 200)

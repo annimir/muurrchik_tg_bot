@@ -18,8 +18,8 @@ if TEST_POSTGRES_DSN:
         hoyoverse_news_enabled=False,
         hoyoverse_news_interval_seconds=900,
         bot_token='123456:test-token',
-        web_secret_key='test-secret-key',
-        web_session_ttl_seconds=28800,
+        web_session_cookie_max_age_seconds=34560000,
+        web_session_touch_interval_seconds=300,
         web_media_cache_dir='data/test-media',
         web_public_base_url='http://testserver',
         web_telegram_bot_username='test_bot',
@@ -35,7 +35,8 @@ class PostgresTestCase(unittest.IsolatedAsyncioTestCase):
             '''
             TRUNCATE users, tag, games, positions, affiliations, admins, chats,
             youtube_publications, youtube_api_usage, admin_audit_log, wish_events,
-            news_posts, calendar_event, calendar_activity_cycle, calendar_activity
+            news_posts, calendar_event, calendar_activity_cycle, calendar_activity,
+            auth_login_attempts
             RESTART IDENTITY CASCADE
             '''
         ).close()

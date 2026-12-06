@@ -177,7 +177,6 @@ docker compose version
 - Telegram bot token;
 - параметры PostgreSQL;
 - Telegram ID первого администратора;
-- `web.secret_key` из не менее чем 48 случайных байт;
 - `web.public_base_url` с HTTPS-доменом и `web.telegram_bot_username`;
 - `web.secure_cookies: true`.
 

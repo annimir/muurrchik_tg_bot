@@ -7,10 +7,11 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.openapi.utils import get_openapi
 from fastapi.staticfiles import StaticFiles
 
+from web.auth import SESSION_COOKIE, read_admin_session, set_session_cookie
 from web.rendering import templates
 from web.routes import (
-    account, admin, api_calendar_external, api_catalog, api_v1, calendar, calendar_activity, news,
-    news_admin, public, tierlist_catalog_admin, tierlists, wishes,
+    account, admin, api_calendar_external, api_catalog, api_v1, auth_api, authentication, calendar,
+    calendar_activity, news, news_admin, public, tierlist_catalog_admin, tierlists, wishes,
 )
 
 mimetypes.add_type('image/webp', '.webp')
@@ -40,6 +41,8 @@ def create_app():
     app.include_router(api_calendar_external.router)
     app.include_router(api_catalog.router)
     app.include_router(public.router)
+    app.include_router(auth_api.router)
+    app.include_router(authentication.router)
     app.include_router(admin.router)
     app.include_router(wishes.router)
     app.include_router(tierlists.router)
@@ -86,6 +89,16 @@ def create_app():
         return app.openapi_schema
 
     app.openapi = public_openapi
+
+    @app.middleware('http')
+    async def refresh_persistent_session(request: Request, call_next):
+        response = await call_next(request)
+        token = request.cookies.get(SESSION_COOKIE)
+        is_html = response.headers.get('content-type', '').startswith('text/html')
+        if token and is_html and not getattr(request.state, 'skip_session_refresh', False):
+            if read_admin_session(request):
+                set_session_cookie(response, token)
+        return response
 
     @app.middleware('http')
     async def security_headers(request: Request, call_next):

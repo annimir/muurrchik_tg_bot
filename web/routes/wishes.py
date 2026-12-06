@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse
 
 from config.config import config
-from database.queries import ensure_user, get_all_admin_ids, get_user_by_tg_id
+from database.queries import get_all_admin_ids, get_user_by_tg_id
 from database.wishes import (
     get_or_create_current_wish_event, get_participant, get_recent_drops,
     get_wish_participant_stats, list_wish_banners, list_wish_winners, perform_wishes,
@@ -11,9 +11,10 @@ from database.wish_rewards import (
     get_wish_reward_progress, get_wish_reward_summary, list_wish_reward_grants,
 )
 from web.auth import (
-    SESSION_COOKIE, create_admin_session, csrf_protect, read_admin_session, require_user,
-    verify_telegram_login,
+    create_logout_response, create_telegram_login_response, csrf_protect, read_admin_session,
+    require_user,
 )
+from web.login_pages import render_login_page
 from web.rendering import templates
 
 router = APIRouter()
@@ -47,44 +48,17 @@ def _wish_page_context(session, banner_id=None):
 async def wishes_login(request: Request):
     if read_admin_session(request):
         return RedirectResponse('/wishes', status_code=303)
-    return templates.TemplateResponse(
-        request=request,
-        name='wish_login.html',
-        context={
-            'bot_username': config.web_telegram_bot_username,
-            'auth_url': f'{config.web_public_base_url}/wishes/login/telegram',
-            'active_page': 'wishes',
-        },
-    )
+    return render_login_page(request, '/wishes', active_page='wishes')
 
 
 @router.get('/wishes/login/telegram', name='wishes_login_telegram')
 async def wishes_login_telegram(request: Request):
-    if not verify_telegram_login(request.query_params, config.bot_token):
-        raise HTTPException(status_code=403, detail='Не удалось подтвердить вход через Telegram')
-    tg_id = int(request.query_params['id'])
-    user = get_user_by_tg_id(tg_id)
-    if not user:
-        full_name = ' '.join(filter(None, (
-            request.query_params.get('first_name', '').strip(),
-            request.query_params.get('last_name', '').strip(),
-        )))
-        tag = request.query_params.get('username') or full_name or str(tg_id)
-        ensure_user(tg_id, tag)
-    token, _ = create_admin_session(tg_id)
-    response = RedirectResponse('/wishes', status_code=303)
-    response.set_cookie(
-        SESSION_COOKIE, token, max_age=config.web_session_ttl_seconds,
-        httponly=True, secure=config.web_secure_cookies, samesite='lax', path='/',
-    )
-    return response
+    return create_telegram_login_response(request.query_params, config.bot_token, '/wishes')
 
 
 @router.post('/wishes/logout', name='wishes_logout')
-async def wishes_logout(_=Depends(require_user), __=Depends(csrf_protect)):
-    response = RedirectResponse('/wishes/login', status_code=303)
-    response.delete_cookie(SESSION_COOKIE, path='/')
-    return response
+async def wishes_logout(request: Request, _=Depends(require_user), __=Depends(csrf_protect)):
+    return create_logout_response(request, '/wishes/login')
 
 
 @router.get('/wishes', name='wishes_page')

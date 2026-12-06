@@ -42,6 +42,7 @@ from handlers.tags.addtag import addtag_command, addtag_confirm_callback
 from handlers.tags.stats import tagstats_command
 
 from handlers.users.profile import update_me
+from handlers.users.recovery import telegram_recovery_command
 from handlers.tags.tagging import media_tag_handler, link_tag_handler, tag_command
 from handlers.tags.inline_search import inline_search
 from handlers.tags.callbacks import callback_router
@@ -233,6 +234,7 @@ application.add_handler(CallbackQueryHandler(toggle_game_callback, pattern=r'^ga
 application.add_handler(CallbackQueryHandler(games_done_callback, pattern=r'^gamesdone$'))
 
 # ---------- помощь игрокам ----------
+application.add_handler(CommandHandler('restore', telegram_recovery_command, filters=filters.ChatType.PRIVATE))
 application.add_handler(CommandHandler('start', start_command))
 application.add_handler(CommandHandler('helper', helper_command))
 application.add_handler(CommandHandler('assist', assist_command, filters=filters.ChatType.GROUPS))

@@ -6,7 +6,7 @@ yt-dlp==2026.10.26
 fastapi==0.115.12
 uvicorn==0.34.2
 Jinja2==3.1.6
-itsdangerous==2.2.0
+argon2-cffi==25.1.0
 python-multipart==0.0.20
 httpx==0.28.1
 redis==8.2.0

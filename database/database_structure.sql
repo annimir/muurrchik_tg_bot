@@ -12,6 +12,51 @@ CREATE TABLE IF NOT EXISTS users (
     deletion_warned_at   TIMESTAMPTZ
 );
 
+CREATE TABLE IF NOT EXISTS auth_sessions (
+    id                   BIGSERIAL PRIMARY KEY,
+    user_id              INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    token_hash           CHAR(64) NOT NULL UNIQUE,
+    csrf_token           TEXT NOT NULL,
+    auth_method          VARCHAR(24) NOT NULL,
+    created_at           TIMESTAMPTZ NOT NULL DEFAULT now(),
+    last_used_at         TIMESTAMPTZ NOT NULL DEFAULT now(),
+    revoked_at           TIMESTAMPTZ
+);
+
+CREATE INDEX IF NOT EXISTS auth_sessions_user_active_idx
+    ON auth_sessions (user_id, last_used_at DESC)
+    WHERE revoked_at IS NULL;
+
+CREATE TABLE IF NOT EXISTS user_password_credentials (
+    user_id              INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    login                TEXT NOT NULL,
+    login_normalized     TEXT NOT NULL UNIQUE,
+    password_hash        TEXT NOT NULL,
+    password_changed_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS auth_telegram_recovery (
+    id                   BIGSERIAL PRIMARY KEY,
+    user_id              INTEGER REFERENCES users(id) ON DELETE CASCADE,
+    token_hash           CHAR(64) NOT NULL UNIQUE,
+    created_at           TIMESTAMPTZ NOT NULL DEFAULT now(),
+    expires_at           TIMESTAMPTZ NOT NULL,
+    verified_at          TIMESTAMPTZ,
+    verified_tg_id       BIGINT,
+    consumed_at          TIMESTAMPTZ
+);
+
+CREATE INDEX IF NOT EXISTS auth_telegram_recovery_user_idx
+    ON auth_telegram_recovery (user_id, created_at DESC)
+    WHERE consumed_at IS NULL;
+
+CREATE TABLE IF NOT EXISTS auth_login_attempts (
+    key_hash             CHAR(64) PRIMARY KEY,
+    failed_count         INTEGER NOT NULL,
+    window_started_at    TIMESTAMPTZ NOT NULL,
+    locked_until         TIMESTAMPTZ
+);
+
 CREATE TABLE IF NOT EXISTS user_titles (
     id         SERIAL PRIMARY KEY,
     user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
