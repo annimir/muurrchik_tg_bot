@@ -328,7 +328,11 @@ Frontend PR #22 влит merge `e5aa9f4`, production deploy успешен. `/ch
 
 6.12.2026 по решению пользователя десять секретных кодов полностью заменены email-восстановлением. В `users` добавлены recovery email и время подтверждения, нормализованный адрес уникален и отсутствует в публичных API/views. `auth_email_tokens` хранит только SHA-256-хеши отдельных `email_verify` (1 час) и `password_reset` (30 минут); токены одноразовые, с ограничением повторных запросов и одинаковым ответом для существующего/несуществующего логина. Изменение email требует текущий пароль, если он задан. Сброс меняет Argon2id-хеш, отзывает все сессии и остальные reset-токены, автоматического входа нет. `auth_recovery_codes` и старые UI/API удалены, локальные таблицы в dev/test удалены. Реализовано в старом и React `/account`, включая reset-страницы и same-origin `/api/auth`. SMTP через stdlib поддерживает SSL/STARTTLS/plain и настраивается секцией `email`; production credentials ещё нужно задать при выпуске. Dev использует Mailpit `http://localhost:8025`, `web.public_base_url` исправлен на `http://localhost:8000`. Проверки: 182 backend-теста и Ruff, 135 frontend-тестов, typecheck/build. Реальный Mailpit/SMTP HTTP E2E подтвердил оба письма, верификацию, сброс, отзыв сессий, вход новым паролем и 404/400 при повторном токене. Mailpit, старый web и Vite оставлены запущенными для ручной проверки; production не публиковался.
 
-### 29. Список следующих задач
+### 29. Защищённый `mailpit.murrlestia.ru`: подготовка и блокеры
+
+6.12.2026 по запросу пользователя подготовлены `deploy/compose.mailpit.yml` и `deploy/mailpit.murrlestia.ru.conf`: Mailpit UI на loopback `127.0.0.1:8025`, persistent volume, HTTPS, noindex/no-referrer, proxy с upgrade и та же `/etc/nginx/paimon-next.htpasswd` Basic Auth, что next; SMTP 1025 наружу не публикуется. Production backend специально не переключён на Mailpit. Compose config и реальный `nginx -t` в контейнере прошли. Удалённый запуск пока невозможен: DNS `mailpit.murrlestia.ru` не резолвится, а `ssh deploy@murrlestia.ru` отвечает `Permission denied (publickey,password)`. Нужны A-запись на `87.199.209.239` и рабочий SSH-доступ; до этого сервер, DNS и production не изменены. Локальный Mailpit на `localhost:8025` продолжает работать.
+
+### 30. Список следующих задач
 
 1. **Качество данных:**
    - заменить заглушки изображений на реальные аватары;
