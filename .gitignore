@@ -9,6 +9,8 @@ venv/
 .env.*
 !.env.example
 
+.kimi-code/
+
 config/config.dev.yml
 config/config.prod.yml
 
