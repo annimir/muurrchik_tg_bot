@@ -1,5 +1,3 @@
-import asyncio
-
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse
 
@@ -41,14 +39,12 @@ def _setup_target(value):
 
 
 def _security_page(request, session, success=None, error=None, setup_target=None):
-    from database.email_auth import get_recovery_email
     from database.password_auth import get_password_credentials
 
     return templates.TemplateResponse(
         request=request, name='account_security.html',
         context={
             'credentials': get_password_credentials(session['user_id']),
-            'recovery_email': get_recovery_email(session['user_id']),
             'success': success,
             'error': error,
             'csrf_token': session['csrf'],
@@ -102,60 +98,6 @@ async def account_set_password(
     if setup == '1':
         return RedirectResponse(_setup_target(next_page), status_code=303)
     return _security_page(request, session, success='Пароль сохранён')
-
-
-@router.post('/account/security/email', name='account_add_recovery_email')
-async def account_add_recovery_email(
-    request: Request,
-    email: str = Form(...),
-    current_password: str = Form(default=''),
-    session=Depends(require_user),
-    _=Depends(csrf_protect),
-):
-    from database.email_auth import create_email_verification
-    from database.password_auth import verify_password_if_required
-    from services.account_email import send_email_verification
-
-    try:
-        verify_password_if_required(session['user_id'], current_password)
-        email, token = create_email_verification(session['user_id'], email)
-        await asyncio.to_thread(send_email_verification, email, token)
-    except ValueError as exc:
-        return _security_page(request, session, error=str(exc))
-    except Exception:
-        return _security_page(
-            request, session, error='Не удалось отправить письмо. Проверьте настройки почты или повторите позже.',
-        )
-    return _security_page(request, session, success='Проверьте почту и перейдите по ссылке подтверждения')
-
-
-@router.get('/account/security/email/confirm', name='account_confirm_recovery_email')
-async def account_confirm_recovery_email(request: Request, token: str = ''):
-    from database.email_auth import confirm_email_verification
-
-    confirmed = bool(token) and confirm_email_verification(token)
-    return templates.TemplateResponse(
-        request=request, name='email_confirmation.html',
-        context={'confirmed': confirmed, 'active_page': 'account'},
-    )
-
-
-@router.post('/account/security/email/remove', name='account_remove_recovery_email')
-async def account_remove_recovery_email(
-    request: Request,
-    current_password: str = Form(default=''),
-    session=Depends(require_user),
-    _=Depends(csrf_protect),
-):
-    from database.email_auth import remove_recovery_email
-    from database.password_auth import verify_password_if_required
-
-    try:
-        verify_password_if_required(session['user_id'], current_password)
-    except ValueError as exc:
-        return _security_page(request, session, error=str(exc))
-    remove_recovery_email(session['user_id'])
-    return _security_page(request, session, success='Email для восстановления удалён')
 
 
 @router.post('/account/logout', name='account_logout')

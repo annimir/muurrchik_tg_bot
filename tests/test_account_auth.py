@@ -1,6 +1,7 @@
 import re
 import unittest
-from unittest.mock import patch
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, patch
 
 from fastapi.testclient import TestClient
 
@@ -37,19 +38,15 @@ class AccountPasswordIntegrationTests(PostgresTestCase):
         self.assertEqual(response.status_code, 200, response.text)
         self.assertIn('Пароль сохранён', response.text)
 
-    def add_verified_email(self):
-        with patch('services.account_email.send_email_verification') as send:
-            response = self.client.post('/account/security/email', data={
-                'csrf_token': self.csrf, 'email': 'Player@Example.com',
-                'current_password': 'длинная фраза без VPN',
-            })
-            self.assertEqual(response.status_code, 200, response.text)
-            send.assert_called_once()
-            token = send.call_args.args[1]
-        confirmed = self.client.get(f'/account/security/email/confirm?token={token}')
-        self.assertEqual(confirmed.status_code, 200)
-        self.assertIn('Email подтверждён', confirmed.text)
-        return token
+    def request_recovery(self, login='reserve_login'):
+        page = self.client.get('/login/recovery')
+        response = self.client.post('/login/recovery', data={
+            'preauth_token': form_token(page), 'login': login,
+        })
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertIn('Подтвердите в Telegram', response.text)
+        match = re.search(r'/login/recovery/reset\?token=([^"]+)', response.text)
+        return match.group(1)
 
     def password_login(self, login, password, expected=303):
         page = self.client.get('/login?next=/account')
@@ -105,39 +102,41 @@ class AccountPasswordIntegrationTests(PostgresTestCase):
         self.assertEqual(auth['auth_method'], 'password')
         self.assertEqual(auth['user_id'], self.user['id'])
 
-    def test_email_verification_is_single_use_and_visible_in_session(self):
-        self.create_password()
-        token = self.add_verified_email()
-        user = queries.get_user_by_id(self.user['id'])
-        self.assertEqual(user['recovery_email'], 'Player@Example.com')
-        self.assertEqual(user['recovery_email_normalized'], 'player@example.com')
-        session = self.client.get('/api/auth/session').json()
-        self.assertEqual(session['methods']['recoveryEmail'], 'Player@Example.com')
-        self.assertTrue(session['methods']['emailVerified'])
-        replay = self.client.get(f'/account/security/email/confirm?token={token}')
-        self.assertIn('Ссылка недействительна', replay.text)
+    async def test_bot_confirms_only_matching_telegram_user(self):
+        from database.telegram_recovery import get_telegram_recovery_status
+        from handlers.users.recovery import telegram_recovery_start
 
-    def test_email_reset_is_single_use_and_revokes_sessions(self):
+        self.create_password()
+        token = self.request_recovery()
+        update = SimpleNamespace(
+            effective_user=SimpleNamespace(id=200),
+            effective_message=SimpleNamespace(reply_text=AsyncMock()),
+        )
+        context = SimpleNamespace(args=[f'restore_{token}'])
+        await telegram_recovery_start(update, context)
+        self.assertIn('Не удалось подтвердить', update.effective_message.reply_text.await_args.args[0])
+        self.assertEqual(get_telegram_recovery_status(token), 'pending')
+
+        update.effective_user.id = 100
+        update.effective_message.reply_text.reset_mock()
+        await telegram_recovery_start(update, context)
+        self.assertIn('Восстановление подтверждено', update.effective_message.reply_text.await_args.args[0])
+        self.assertEqual(get_telegram_recovery_status(token), 'verified')
+
+    def test_telegram_reset_is_single_use_and_revokes_sessions(self):
+        from database.telegram_recovery import confirm_telegram_recovery
         from web.auth import SESSION_COOKIE
 
         self.create_password()
-        self.add_verified_email()
         self.client.cookies.clear()
-        page = self.client.get('/login/recovery')
-        with patch('web.routes.authentication.send_password_reset') as send:
-            response = self.client.post('/login/recovery', data={
-                'preauth_token': form_token(page), 'login': 'reserve_login',
-            })
-            send.assert_called_once()
-            token = send.call_args.args[1]
-        self.assertIn('письмо со ссылкой отправлено', response.text)
-        stored = queries.db(
-            "SELECT token_hash FROM auth_email_tokens WHERE purpose = 'password_reset'",
-        ).one()
+        token = self.request_recovery()
+        stored = queries.db('SELECT token_hash FROM auth_telegram_recovery').one()
         self.assertNotEqual(stored['token_hash'], token)
+        self.assertFalse(confirm_telegram_recovery(token, 200))
+        self.assertTrue(confirm_telegram_recovery(token, 100))
 
         reset_page = self.client.get('/login/recovery/reset', params={'token': token})
-        self.assertEqual(reset_page.status_code, 200)
+        self.assertEqual(reset_page.status_code, 200, reset_page.text)
         response = self.client.post('/login/recovery/reset', data={
             'preauth_token': form_token(reset_page), 'token': token,
             'new_password': 'новая длинная фраза', 'confirm_password': 'новая длинная фраза',
@@ -155,17 +154,14 @@ class AccountPasswordIntegrationTests(PostgresTestCase):
         )
 
     def test_recovery_request_does_not_reveal_account_existence(self):
+        from database.telegram_recovery import confirm_telegram_recovery
+
         self.create_password()
-        self.add_verified_email()
         self.client.cookies.clear()
-        with patch('web.routes.authentication.send_password_reset') as send:
-            for login in ('reserve_login', 'unknown_login'):
-                page = self.client.get('/login/recovery')
-                response = self.client.post('/login/recovery', data={
-                    'preauth_token': form_token(page), 'login': login,
-                })
-                self.assertIn('Если к логину привязан подтверждённый email', response.text)
-            send.assert_called_once()
+        known_token = self.request_recovery('reserve_login')
+        unknown_token = self.request_recovery('unknown_login')
+        self.assertTrue(confirm_telegram_recovery(known_token, 100))
+        self.assertFalse(confirm_telegram_recovery(unknown_token, 100))
 
     def test_json_auth_api_uses_same_session_and_hides_telegram_id(self):
         self.create_password()

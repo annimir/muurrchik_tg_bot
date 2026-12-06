@@ -1,0 +1,18 @@
+{% extends 'base.html' %}
+{% block title %}Подтверждение в Telegram{% endblock %}
+{% block content %}
+<section class="login-card">
+    <div class="eyebrow">Восстановление пароля</div>
+    <h1>Подтвердите в Telegram</h1>
+    <p>Откройте Паймон по кнопке ниже и подтвердите запрос от своего Telegram-аккаунта. Ссылка действует 15 минут.</p>
+    {% if error %}<div class="form-error">{{ error }}</div>{% endif %}
+    <div class="login-links">
+        <a class="button" href="{{ bot_url }}" target="_blank" rel="noopener noreferrer">Открыть Паймон</a>
+    </div>
+    <p>После сообщения «Восстановление подтверждено» вернитесь сюда.</p>
+    <div class="login-links">
+        <a class="button button-secondary" href="/login/recovery/reset?token={{ token }}">Я подтвердил в Telegram</a>
+        <a class="text-link" href="/login/recovery">Начать заново</a>
+    </div>
+</section>
+{% endblock %}

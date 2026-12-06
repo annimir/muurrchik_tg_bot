@@ -1,12 +1,12 @@
 {% extends 'base.html' %}
-{% block title %}Новый пароль{% endblock %}
+{% block title %}Восстановление через Telegram{% endblock %}
 {% block content %}
 <section class="login-card">
-    <div class="eyebrow">Восстановление по email</div>
+    <div class="eyebrow">Восстановление через Telegram</div>
     <h1>Новый пароль</h1>
     {% if error %}<div class="form-error">{{ error }}</div>{% endif %}
     {% if valid %}
-    <p>Ссылка действует один раз. После смены пароля все активные сессии завершатся.</p>
+    <p>Подтверждение действует один раз. После смены пароля все активные сессии завершатся.</p>
     <form class="login-form" method="post" action="/login/recovery/reset">
         <input type="hidden" name="preauth_token" value="{{ preauth_token }}">
         <input type="hidden" name="token" value="{{ token }}">
@@ -15,6 +15,6 @@
         <button class="button" type="submit">Сменить пароль</button>
     </form>
     {% endif %}
-    <div class="login-links"><a class="text-link" href="/login/recovery">Запросить новое письмо</a></div>
+    <div class="login-links"><a class="text-link" href="/login/recovery">Создать новое подтверждение</a></div>
 </section>
 {% endblock %}

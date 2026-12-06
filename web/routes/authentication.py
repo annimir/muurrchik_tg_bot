@@ -1,6 +1,6 @@
 import secrets
 
-from fastapi import APIRouter, BackgroundTasks, Request
+from fastapi import APIRouter, Request
 from fastapi.responses import RedirectResponse
 
 from config.config import config
@@ -9,7 +9,6 @@ from database.password_auth import (
     check_login_throttle, record_login_failure, validate_password,
 )
 from database.queries import get_all_admin_ids
-from services.account_email import send_password_reset
 from web.auth import create_admin_session, create_telegram_login_response, set_session_cookie
 from web.login_pages import (
     PREAUTH_COOKIE, render_login_page, safe_login_target, verify_preauth,
@@ -29,6 +28,23 @@ def _render_recovery(request, error=None, success=None, status_code=200):
         request=request, name='account_recovery_request.html', status_code=status_code,
         context={
             'preauth_token': preauth_token, 'error': error, 'success': success,
+            'active_page': 'account',
+        },
+    )
+    response.set_cookie(
+        PREAUTH_COOKIE, preauth_token, max_age=600, httponly=True,
+        secure=config.web_secure_cookies, samesite='lax', path='/',
+    )
+    return response
+
+
+def _render_confirmation(request, token, error=None, status_code=200):
+    preauth_token = secrets.token_urlsafe(32)
+    response = templates.TemplateResponse(
+        request=request, name='telegram_recovery_confirm.html', status_code=status_code,
+        context={
+            'preauth_token': preauth_token, 'token': token, 'error': error,
+            'bot_url': f'https://t.me/{config.web_telegram_bot_username}?start=restore_{token}',
             'active_page': 'account',
         },
     )
@@ -114,8 +130,8 @@ async def account_recovery(request: Request):
 
 
 @router.post('/login/recovery', name='account_recovery_submit')
-async def account_recovery_submit(request: Request, background: BackgroundTasks):
-    from database.email_auth import create_password_reset
+async def account_recovery_submit(request: Request):
+    from database.telegram_recovery import create_telegram_recovery
 
     form = await request.form()
     verify_preauth(request, form)
@@ -129,29 +145,31 @@ async def account_recovery_submit(request: Request, background: BackgroundTasks)
             request, error=f'Слишком много запросов. Повторите через {exc.retry_after} сек.',
             status_code=429,
         )
-    reset = create_password_reset(login)
+    token = create_telegram_recovery(login)
     record_login_failure(throttle_key, ip_address)
-    if reset:
-        background.add_task(send_password_reset, reset['email'], reset['token'])
-    return _render_recovery(
-        request, success='Если к логину привязан подтверждённый email, письмо со ссылкой отправлено.',
-    )
+    return _render_confirmation(request, token)
 
 
 @router.get('/login/recovery/reset', name='account_recovery_reset')
 async def account_recovery_reset(request: Request, token: str = ''):
-    from database.email_auth import get_password_reset
+    from database.telegram_recovery import get_telegram_recovery_status
 
-    valid = bool(token) and get_password_reset(token)
-    return _render_reset(
-        request, token, valid=bool(valid), status_code=200 if valid else 400,
-        error=None if valid else 'Ссылка недействительна или истекла. Запросите новое письмо.',
+    status = get_telegram_recovery_status(token) if token else 'invalid'
+    if status == 'verified':
+        return _render_reset(request, token)
+    if status == 'pending':
+        return _render_confirmation(
+            request, token, error='Telegram ещё не подтверждён. Откройте бота, затем повторите проверку.',
+        )
+    return _render_recovery(
+        request, error='Запрос недействителен или истёк. Создайте новое подтверждение.',
+        status_code=400,
     )
 
 
 @router.post('/login/recovery/reset', name='account_recovery_reset_submit')
 async def account_recovery_reset_submit(request: Request):
-    from database.email_auth import reset_password_with_email
+    from database.telegram_recovery import reset_password_with_telegram
 
     form = await request.form()
     verify_preauth(request, form)
@@ -161,12 +179,12 @@ async def account_recovery_reset_submit(request: Request):
         return _render_reset(request, token, error='Пароли не совпадают')
     try:
         validate_password(new_password)
-        recovered = reset_password_with_email(token, new_password)
+        recovered = reset_password_with_telegram(token, new_password)
     except ValueError as exc:
         return _render_reset(request, token, error=str(exc))
     if not recovered:
         return _render_reset(
-            request, token, error='Ссылка недействительна или истекла. Запросите новое письмо.',
+            request, token, error='Подтверждение недействительно или истекло. Начните заново.',
             valid=False, status_code=400,
         )
     return render_login_page(
