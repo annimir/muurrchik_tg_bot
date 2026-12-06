@@ -10,7 +10,7 @@ from database.assistance import (
     list_admin_helpers, list_admin_help_requests, set_game_mode_active,
     set_helper_admin_active,
 )
-from database.queries import get_all_admin_ids, get_all_positions, get_user_titles
+from database.queries import get_all_positions, get_user_titles
 from database.wishes import (
     add_wish_item, calculate_wish_winners, create_wish_banner, delete_wish_item,
     get_or_create_current_wish_event, get_wish_participant_stats, list_wish_banners,
@@ -26,8 +26,8 @@ from services.character_catalog import (
 from services.games import slugify_game_name
 from services.validation import MAX_NAME_LENGTH, MAX_TEXT_LENGTH
 from web.auth import (
-    SESSION_COOKIE, create_admin_session, csrf_protect, read_admin_session,
-    require_admin, verify_telegram_login,
+    create_logout_response, create_telegram_login_response, csrf_protect,
+    read_admin_session, require_admin,
 )
 from web.charts import build_daily_bars, build_line_chart, build_pie_chart
 from web.queries import (
@@ -69,25 +69,14 @@ async def login(request: Request):
 
 @router.get('/login/telegram', name='admin_login_telegram')
 async def login_telegram(request: Request):
-    if not verify_telegram_login(request.query_params, config.bot_token):
-        raise HTTPException(status_code=403, detail='Не удалось подтвердить вход через Telegram')
-    tg_id = int(request.query_params['id'])
-    if tg_id not in get_all_admin_ids():
-        raise HTTPException(status_code=403, detail='Эта учётная запись не является администратором')
-    token, _ = create_admin_session(tg_id)
-    response = RedirectResponse('/admin', status_code=303)
-    response.set_cookie(
-        SESSION_COOKIE, token, max_age=config.web_session_ttl_seconds,
-        httponly=True, secure=config.web_secure_cookies, samesite='lax', path='/',
+    return create_telegram_login_response(
+        request.query_params, config.bot_token, '/admin', admin_only=True,
     )
-    return response
 
 
 @router.post('/logout', name='admin_logout')
-async def logout(_=Depends(require_admin), __=Depends(csrf_protect)):
-    response = RedirectResponse('/admin/login', status_code=303)
-    response.delete_cookie(SESSION_COOKIE, path='/')
-    return response
+async def logout(request: Request, _=Depends(require_admin), __=Depends(csrf_protect)):
+    return create_logout_response(request, '/admin/login')
 
 
 TAG_USAGE_PERIODS = (

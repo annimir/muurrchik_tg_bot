@@ -12,6 +12,21 @@ CREATE TABLE IF NOT EXISTS users (
     deletion_warned_at   TIMESTAMPTZ
 );
 
+CREATE TABLE IF NOT EXISTS auth_sessions (
+    id                   BIGSERIAL PRIMARY KEY,
+    user_id              INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    token_hash           CHAR(64) NOT NULL UNIQUE,
+    csrf_token           TEXT NOT NULL,
+    auth_method          VARCHAR(24) NOT NULL,
+    created_at           TIMESTAMPTZ NOT NULL DEFAULT now(),
+    last_used_at         TIMESTAMPTZ NOT NULL DEFAULT now(),
+    revoked_at           TIMESTAMPTZ
+);
+
+CREATE INDEX IF NOT EXISTS auth_sessions_user_active_idx
+    ON auth_sessions (user_id, last_used_at DESC)
+    WHERE revoked_at IS NULL;
+
 CREATE TABLE IF NOT EXISTS user_titles (
     id         SERIAL PRIMARY KEY,
     user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,

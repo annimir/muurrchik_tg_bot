@@ -313,7 +313,7 @@ class WishWebIntegrationTests(PostgresTestCase):
         from web.app import create_app
 
         with TestClient(create_app()) as client:
-            with patch('web.routes.wishes.verify_telegram_login', return_value=True):
+            with patch('web.auth.verify_telegram_login', return_value=True):
                 response = client.get('/wishes/login/telegram', params={
                     'id': 200, 'username': 'new_player', 'first_name': 'New',
                 }, follow_redirects=False)

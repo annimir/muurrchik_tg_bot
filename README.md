@@ -290,24 +290,25 @@ OpenAPI-схема версии `0.6.1` доступна на `/api/v1/openapi.j
 отключены. Swagger UI находится на `https://next.murrlestia.ru/api-docs.html` и закрыт
 Basic Auth тестового поддомена.
 
-Для входа используется Telegram Login Widget. В BotFather нужно настроить домен
+Для первичного входа используется Telegram Login Widget. В BotFather нужно настроить домен
 бота через `/setdomain`, а в конфигурации заполнить:
 
 ```yaml
 web:
-  secret_key: "ДЛИННЫЙ_СЛУЧАЙНЫЙ_СЕКРЕТ"
-  session_ttl_seconds: 28800
+  session_cookie_max_age_seconds: 34560000
+  session_touch_interval_seconds: 300
   media_cache_dir: "data/media"
   public_base_url: "https://paimon.example.com"
   telegram_bot_username: "your_bot_username"
   secure_cookies: true
 ```
 
-Секрет можно создать командой
-`python -c "import secrets; print(secrets.token_urlsafe(48))"`. В production
-обязательны HTTPS, отдельный сильный `web.secret_key` и `secure_cookies: true`.
-Все POST-формы админки защищены CSRF-токенами, а изменения записываются в
-`admin_audit_log`.
+Авторизованная сессия не имеет планового срока повторного входа. В `auth_sessions`
+хранится только SHA-256-хеш непрозрачного токена; cookie продлевается при посещении
+HTML-страниц, а активность записывается не чаще настроенного интервала. Выход и действие
+«Выйти со всех устройств» отзывают сессии на сервере. В production обязательны HTTPS и
+`secure_cookies: true`. Все POST-формы защищены CSRF-токенами, а административные
+изменения записываются в `admin_audit_log`.
 
 Telegram `file_id`, уникальный идентификатор файла и ссылка сохраняются для новых
 публикаций. Старые записи `tag_usage` используются в статистике, но не содержат

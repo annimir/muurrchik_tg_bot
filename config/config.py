@@ -34,8 +34,12 @@ class Config:
         )
 
         web = data.get("web", {})
-        self.web_secret_key: str | None = web.get("secret_key")
-        self.web_session_ttl_seconds: int = web.get("session_ttl_seconds", 8 * 60 * 60)
+        self.web_session_cookie_max_age_seconds: int = web.get(
+            "session_cookie_max_age_seconds", 400 * 24 * 60 * 60,
+        )
+        self.web_session_touch_interval_seconds: int = web.get(
+            "session_touch_interval_seconds", 300,
+        )
         self.web_media_cache_dir: str = web.get("media_cache_dir", "data/media")
         self.web_public_base_url: str = web.get("public_base_url", "http://localhost:8000")
         self.web_telegram_bot_username: str = web.get("telegram_bot_username", "")

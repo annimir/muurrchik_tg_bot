@@ -46,9 +46,9 @@ class AccountNewsIntegrationTests(PostgresTestCase):
         queries.db("INSERT INTO games (code, name) VALUES ('genshin', 'Genshin Impact')").close()
         self.user = queries.ensure_user(100, 'player')
         queries.add_admin(100)
-        token, self.csrf = create_admin_session(100)
+        self.token, self.csrf = create_admin_session(100)
         self.client = TestClient(create_app())
-        self.client.cookies.set(SESSION_COOKIE, token)
+        self.client.cookies.set(SESSION_COOKIE, self.token)
 
     def tearDown(self):
         self.client.close()
@@ -92,7 +92,7 @@ class AccountNewsIntegrationTests(PostgresTestCase):
         self.assertEqual(
             login_required.headers['location'], '/tierlists/login?next=/account',
         )
-        with patch('web.routes.tierlists.verify_telegram_login', return_value=True):
+        with patch('web.auth.verify_telegram_login', return_value=True):
             login = self.client.get(
                 '/tierlists/login/telegram',
                 params={'id': 100, 'next': '/account'},
@@ -101,6 +101,30 @@ class AccountNewsIntegrationTests(PostgresTestCase):
         self.assertEqual(login.status_code, 303)
         self.assertEqual(login.headers['location'], '/account')
         self.assertEqual(self.client.get('/account').status_code, 200)
+
+    def test_persistent_sessions_are_renewed_and_revoked_on_the_server(self):
+        from web.auth import SESSION_COOKIE, create_admin_session
+
+        response = self.client.get('/account')
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('Max-Age=34560000', response.headers['set-cookie'])
+        stored = queries.db(
+            'SELECT token_hash FROM auth_sessions WHERE user_id = %s', (self.user['id'],),
+        ).one()
+        self.assertNotEqual(stored['token_hash'], self.token)
+        self.assertEqual(len(stored['token_hash']), 64)
+
+        second_token, _ = create_admin_session(100)
+        response = self.client.post(
+            '/account/sessions/revoke-all', data={'csrf_token': self.csrf},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        for token in (self.token, second_token):
+            self.client.cookies.clear()
+            self.client.cookies.set(SESSION_COOKIE, token)
+            response = self.client.get('/account', follow_redirects=False)
+            self.assertEqual(response.status_code, 303)
 
     def test_profile_places_role_under_name_and_subscriptions_after_characters(self):
         queries.db(

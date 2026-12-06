@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, Form, HTTPException, Query, Request
 from fastapi.responses import RedirectResponse
 
 from config.config import config
-from database.queries import ensure_user, get_user_by_tg_id
+from database.queries import get_user_by_tg_id
 from database.tierlists import (
     TierListConflictError,
     attach_tier_list_previews,
@@ -22,11 +22,9 @@ from services.tierlist_catalog import (
     tierlist_game_codes,
 )
 from web.auth import (
-    SESSION_COOKIE,
-    create_admin_session,
+    create_telegram_login_response,
     csrf_protect,
     read_admin_session,
-    verify_telegram_login,
 )
 from web.queries import list_games
 from web.rendering import templates
@@ -112,23 +110,9 @@ async def tierlists_login(request: Request, next: str = '/tierlists/mine'):
 
 @router.get('/tierlists/login/telegram', name='tierlists_login_telegram')
 async def tierlists_login_telegram(request: Request, next: str = '/tierlists/mine'):
-    if not verify_telegram_login(request.query_params, config.bot_token):
-        raise HTTPException(status_code=403, detail='Не удалось подтвердить вход через Telegram')
-    tg_id = int(request.query_params['id'])
-    if not get_user_by_tg_id(tg_id):
-        full_name = ' '.join(filter(None, (
-            request.query_params.get('first_name', '').strip(),
-            request.query_params.get('last_name', '').strip(),
-        )))
-        tag = request.query_params.get('username') or full_name or str(tg_id)
-        ensure_user(tg_id, tag)
-    token, _ = create_admin_session(tg_id)
-    response = RedirectResponse(_login_target(next), status_code=303)
-    response.set_cookie(
-        SESSION_COOKIE, token, max_age=config.web_session_ttl_seconds,
-        httponly=True, secure=config.web_secure_cookies, samesite='lax', path='/',
+    return create_telegram_login_response(
+        request.query_params, config.bot_token, _login_target(next),
     )
-    return response
 
 
 @router.get('/tierlists', name='tierlists_page')
