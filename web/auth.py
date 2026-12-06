@@ -80,7 +80,10 @@ async def csrf_protect_json(request: Request):
 
 
 def verify_telegram_login(data, bot_token, now=None):
-    fields = {key: value for key, value in data.items() if key != 'hash'}
+    fields = {
+        key: value for key, value in data.items()
+        if key not in {'hash', 'next', 'admin'}
+    }
     received_hash = data.get('hash', '')
     try:
         auth_date = int(fields.get('auth_date', ''))
