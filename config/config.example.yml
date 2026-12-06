@@ -22,6 +22,15 @@ hoyoverse_news:
   enabled: true
   check_interval_seconds: 900
 
+email:
+  smtp_host: "smtp.example.com"
+  smtp_port: 587
+  smtp_username: "REPLACE_WITH_SMTP_USERNAME"
+  smtp_password: "REPLACE_WITH_SMTP_PASSWORD"
+  smtp_security: "starttls"
+  from_address: "noreply@example.com"
+  from_name: "Paimon"
+
 web:
   session_cookie_max_age_seconds: 34560000
   session_touch_interval_seconds: 300

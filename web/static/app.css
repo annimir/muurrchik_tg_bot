@@ -388,9 +388,6 @@ th { color: var(--gold); font-size: .78rem; letter-spacing: .08em; text-transfor
 .login-form .button { justify-self: start; }
 .login-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px 24px; margin-top: 24px; }
 .account-security { max-width: 760px; margin: 40px auto; }
-.recovery-codes { text-align: left; }
-.recovery-codes ol { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 24px; padding-left: 24px; }
-.recovery-codes code { color: var(--text); user-select: all; }
 
 @media (max-width: 900px) {
     .site-header { align-items: flex-start; flex-direction: column; }

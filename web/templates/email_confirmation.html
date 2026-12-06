@@ -1,0 +1,15 @@
+{% extends 'base.html' %}
+{% block title %}Подтверждение email{% endblock %}
+{% block content %}
+<section class="login-card">
+    <div class="eyebrow">Почта для восстановления</div>
+    {% if confirmed %}
+    <h1>Email подтверждён</h1>
+    <p>Теперь на этот адрес можно получить одноразовую ссылку для смены пароля.</p>
+    {% else %}
+    <h1>Ссылка недействительна</h1>
+    <p>Ссылка истекла, уже использована или email был изменён. Отправьте подтверждение ещё раз из ЛК.</p>
+    {% endif %}
+    <div class="login-links"><a class="text-link" href="/account/security">Открыть способы входа</a></div>
+</section>
+{% endblock %}

@@ -1,17 +1,19 @@
+import asyncio
 import hmac
 import secrets
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Request
 from fastapi.responses import JSONResponse
 
 from config.config import config
 from database.auth import revoke_all_sessions, revoke_other_sessions, revoke_session
 from database.password_auth import (
     InvalidCredentialsError, TooManyAttemptsError, authenticate_password,
-    get_password_credentials, regenerate_recovery_codes, reset_password_with_recovery,
-    set_user_password, validate_password,
+    check_login_throttle, get_password_credentials, record_login_failure,
+    set_user_password, validate_password, verify_password_if_required,
 )
 from database.queries import get_all_admin_ids, get_user_by_tg_id
+from services.account_email import send_email_verification, send_password_reset
 from web.auth import (
     SESSION_COOKIE, create_admin_session, csrf_protect_json, read_admin_session,
     set_session_cookie,
@@ -35,6 +37,7 @@ def _no_store(response):
 def _session_payload(session):
     user = get_user_by_tg_id(session['tg_id'])
     credentials = get_password_credentials(session['user_id'])
+    email_verified = user['recovery_email_verified_at'] is not None
     return {
         'authenticated': True,
         'user': {
@@ -48,6 +51,8 @@ def _session_payload(session):
             'telegram': True,
             'password': bool(credentials),
             'login': credentials['login'] if credentials else None,
+            'recoveryEmail': user['recovery_email'] if email_verified else None,
+            'emailVerified': email_verified,
         },
     }
 
@@ -135,34 +140,81 @@ async def api_set_password(request: Request):
     if password != str(payload.get('confirm_password', '')):
         raise HTTPException(status_code=400, detail='Пароли не совпадают')
     try:
-        codes = set_user_password(
+        set_user_password(
             session['user_id'], str(payload.get('login', '')), password,
             str(payload.get('current_password', '')),
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from None
     revoke_other_sessions(session['user_id'], session['id'])
-    return {'recoveryCodes': codes, 'session': _session_payload(session)}
+    return {'session': _session_payload(session)}
 
 
-@router.post('/api/auth/recovery-codes')
-async def api_recovery_codes(request: Request):
+@router.post('/api/auth/email')
+async def api_add_email(request: Request):
+    from database.email_auth import create_email_verification
+
     session = read_admin_session(request)
     if not session:
         raise HTTPException(status_code=401, detail='Требуется вход')
     await csrf_protect_json(request)
     payload = await request.json()
     try:
-        codes = regenerate_recovery_codes(
-            session['user_id'], str(payload.get('current_password', '')),
-        )
-    except InvalidCredentialsError as exc:
+        verify_password_if_required(session['user_id'], str(payload.get('current_password', '')))
+        email, token = create_email_verification(session['user_id'], str(payload.get('email', '')))
+        await asyncio.to_thread(send_email_verification, email, token)
+    except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from None
-    return {'recoveryCodes': codes}
+    except Exception:
+        raise HTTPException(
+            status_code=503, detail='Не удалось отправить письмо. Повторите попытку позже.',
+        ) from None
+    return {'sent': True}
+
+
+@router.post('/api/auth/email/remove')
+async def api_remove_email(request: Request):
+    from database.email_auth import remove_recovery_email
+
+    session = read_admin_session(request)
+    if not session:
+        raise HTTPException(status_code=401, detail='Требуется вход')
+    await csrf_protect_json(request)
+    payload = await request.json()
+    try:
+        verify_password_if_required(session['user_id'], str(payload.get('current_password', '')))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from None
+    remove_recovery_email(session['user_id'])
+    return {'removed': True, 'session': _session_payload(session)}
 
 
 @router.post('/api/auth/recovery')
-async def api_recovery(request: Request):
+async def api_recovery(request: Request, background: BackgroundTasks):
+    from database.email_auth import create_password_reset
+
+    payload = await request.json()
+    _preauth_token(request, payload)
+    login = str(payload.get('login', '')).strip()
+    throttle_key = f'recovery:{login.casefold()}'
+    ip_address = request.client.host if request.client else None
+    try:
+        check_login_throttle(throttle_key, ip_address)
+    except TooManyAttemptsError as exc:
+        raise HTTPException(
+            status_code=429, detail=f'Слишком много запросов. Повторите через {exc.retry_after} сек.',
+        ) from None
+    reset = create_password_reset(login)
+    record_login_failure(throttle_key, ip_address)
+    if reset:
+        background.add_task(send_password_reset, reset['email'], reset['token'])
+    return {'sent': True}
+
+
+@router.post('/api/auth/recovery/reset')
+async def api_recovery_reset(request: Request):
+    from database.email_auth import reset_password_with_email
+
     payload = await request.json()
     _preauth_token(request, payload)
     password = str(payload.get('new_password', ''))
@@ -170,11 +222,9 @@ async def api_recovery(request: Request):
         raise HTTPException(status_code=400, detail='Пароли не совпадают')
     try:
         validate_password(password)
-        recovered = reset_password_with_recovery(
-            str(payload.get('login', '')).strip(), str(payload.get('recovery_code', '')), password,
-        )
+        recovered = reset_password_with_email(str(payload.get('token', '')), password)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from None
     if not recovered:
-        raise HTTPException(status_code=400, detail='Не удалось подтвердить логин или код восстановления')
+        raise HTTPException(status_code=400, detail='Ссылка недействительна или истекла')
     return {'recovered': True}

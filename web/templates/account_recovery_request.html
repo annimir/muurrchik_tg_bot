@@ -1,0 +1,17 @@
+{% extends 'base.html' %}
+{% block title %}Восстановление по email{% endblock %}
+{% block content %}
+<section class="login-card">
+    <div class="eyebrow">Резервный вход</div>
+    <h1>Восстановление по email</h1>
+    <p>Введите логин. Если к нему привязан подтверждённый email, мы отправим одноразовую ссылку для смены пароля.</p>
+    {% if success %}<div class="form-success">{{ success }}</div>{% endif %}
+    {% if error %}<div class="form-error">{{ error }}</div>{% endif %}
+    <form class="login-form" method="post" action="/login/recovery">
+        <input type="hidden" name="preauth_token" value="{{ preauth_token }}">
+        <label>Логин<input name="login" type="text" required maxlength="32" autocomplete="username"></label>
+        <button class="button" type="submit">Отправить письмо</button>
+    </form>
+    <div class="login-links"><a class="text-link" href="/login">Вернуться ко входу</a></div>
+</section>
+{% endblock %}

@@ -1,5 +1,6 @@
 import re
 import unittest
+from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
@@ -34,9 +35,21 @@ class AccountPasswordIntegrationTests(PostgresTestCase):
             'new_password': password, 'confirm_password': password,
         })
         self.assertEqual(response.status_code, 200, response.text)
-        codes = re.findall(r'<code>([A-Z2-9-]+)</code>', response.text)
-        self.assertEqual(len(codes), 10)
-        return codes
+        self.assertIn('Пароль сохранён', response.text)
+
+    def add_verified_email(self):
+        with patch('services.account_email.send_email_verification') as send:
+            response = self.client.post('/account/security/email', data={
+                'csrf_token': self.csrf, 'email': 'Player@Example.com',
+                'current_password': 'длинная фраза без VPN',
+            })
+            self.assertEqual(response.status_code, 200, response.text)
+            send.assert_called_once()
+            token = send.call_args.args[1]
+        confirmed = self.client.get(f'/account/security/email/confirm?token={token}')
+        self.assertEqual(confirmed.status_code, 200)
+        self.assertIn('Email подтверждён', confirmed.text)
+        return token
 
     def password_login(self, login, password, expected=303):
         page = self.client.get('/login?next=/account')
@@ -78,20 +91,44 @@ class AccountPasswordIntegrationTests(PostgresTestCase):
         self.assertEqual(auth['auth_method'], 'password')
         self.assertEqual(auth['user_id'], self.user['id'])
 
-    def test_recovery_code_is_single_use_and_revokes_sessions(self):
+    def test_email_verification_is_single_use_and_visible_in_session(self):
+        self.create_password()
+        token = self.add_verified_email()
+        user = queries.get_user_by_id(self.user['id'])
+        self.assertEqual(user['recovery_email'], 'Player@Example.com')
+        self.assertEqual(user['recovery_email_normalized'], 'player@example.com')
+        session = self.client.get('/api/auth/session').json()
+        self.assertEqual(session['methods']['recoveryEmail'], 'Player@Example.com')
+        self.assertTrue(session['methods']['emailVerified'])
+        replay = self.client.get(f'/account/security/email/confirm?token={token}')
+        self.assertIn('Ссылка недействительна', replay.text)
+
+    def test_email_reset_is_single_use_and_revokes_sessions(self):
         from web.auth import SESSION_COOKIE
 
-        codes = self.create_password()
+        self.create_password()
+        self.add_verified_email()
         self.client.cookies.clear()
         page = self.client.get('/login/recovery')
-        response = self.client.post('/login/recovery', data={
-            'preauth_token': form_token(page), 'login': 'reserve_login',
-            'recovery_code': codes[0], 'new_password': 'новая длинная фраза',
-            'confirm_password': 'новая длинная фраза',
-        })
-        self.assertEqual(response.status_code, 200)
-        self.assertIn('Пароль обновлён', response.text)
+        with patch('web.routes.authentication.send_password_reset') as send:
+            response = self.client.post('/login/recovery', data={
+                'preauth_token': form_token(page), 'login': 'reserve_login',
+            })
+            send.assert_called_once()
+            token = send.call_args.args[1]
+        self.assertIn('письмо со ссылкой отправлено', response.text)
+        stored = queries.db(
+            "SELECT token_hash FROM auth_email_tokens WHERE purpose = 'password_reset'",
+        ).one()
+        self.assertNotEqual(stored['token_hash'], token)
 
+        reset_page = self.client.get('/login/recovery/reset', params={'token': token})
+        self.assertEqual(reset_page.status_code, 200)
+        response = self.client.post('/login/recovery/reset', data={
+            'preauth_token': form_token(reset_page), 'token': token,
+            'new_password': 'новая длинная фраза', 'confirm_password': 'новая длинная фраза',
+        })
+        self.assertIn('Пароль обновлён', response.text)
         self.client.cookies.set(SESSION_COOKIE, self.token)
         self.assertEqual(
             self.client.get('/account', follow_redirects=False).status_code, 303,
@@ -99,14 +136,22 @@ class AccountPasswordIntegrationTests(PostgresTestCase):
         self.client.cookies.clear()
         self.password_login('reserve_login', 'новая длинная фраза')
         self.assertEqual(self.client.get('/account').status_code, 200)
+        self.assertEqual(
+            self.client.get('/login/recovery/reset', params={'token': token}).status_code, 400,
+        )
+
+    def test_recovery_request_does_not_reveal_account_existence(self):
+        self.create_password()
+        self.add_verified_email()
         self.client.cookies.clear()
-        page = self.client.get('/login/recovery')
-        reused = self.client.post('/login/recovery', data={
-            'preauth_token': form_token(page), 'login': 'reserve_login',
-            'recovery_code': codes[0], 'new_password': 'третья длинная фраза',
-            'confirm_password': 'третья длинная фраза',
-        })
-        self.assertIn('Не удалось подтвердить', reused.text)
+        with patch('web.routes.authentication.send_password_reset') as send:
+            for login in ('reserve_login', 'unknown_login'):
+                page = self.client.get('/login/recovery')
+                response = self.client.post('/login/recovery', data={
+                    'preauth_token': form_token(page), 'login': login,
+                })
+                self.assertIn('Если к логину привязан подтверждённый email', response.text)
+            send.assert_called_once()
 
     def test_json_auth_api_uses_same_session_and_hides_telegram_id(self):
         self.create_password()

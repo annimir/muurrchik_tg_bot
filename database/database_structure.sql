@@ -35,17 +35,20 @@ CREATE TABLE IF NOT EXISTS user_password_credentials (
     password_changed_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
-CREATE TABLE IF NOT EXISTS auth_recovery_codes (
+CREATE TABLE IF NOT EXISTS auth_email_tokens (
     id                   BIGSERIAL PRIMARY KEY,
     user_id              INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    code_hash            CHAR(64) NOT NULL UNIQUE,
+    purpose              VARCHAR(16) NOT NULL,
+    token_hash           CHAR(64) NOT NULL UNIQUE,
+    email                TEXT,
     created_at           TIMESTAMPTZ NOT NULL DEFAULT now(),
-    used_at              TIMESTAMPTZ
+    expires_at           TIMESTAMPTZ NOT NULL,
+    consumed_at          TIMESTAMPTZ
 );
 
-CREATE INDEX IF NOT EXISTS auth_recovery_codes_user_active_idx
-    ON auth_recovery_codes (user_id)
-    WHERE used_at IS NULL;
+CREATE INDEX IF NOT EXISTS auth_email_tokens_user_purpose_idx
+    ON auth_email_tokens (user_id, purpose, created_at DESC)
+    WHERE consumed_at IS NULL;
 
 CREATE TABLE IF NOT EXISTS auth_login_attempts (
     key_hash             CHAR(64) PRIMARY KEY,
@@ -415,6 +418,12 @@ CREATE INDEX IF NOT EXISTS idx_users_tag_trgm ON users USING gin (tag gin_trgm_o
 ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_file_id TEXT;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_updated_at TIMESTAMPTZ;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS chat_position TEXT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS recovery_email TEXT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS recovery_email_normalized TEXT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS recovery_email_verified_at TIMESTAMPTZ;
+CREATE UNIQUE INDEX IF NOT EXISTS users_recovery_email_unique_idx
+    ON users (recovery_email_normalized)
+    WHERE recovery_email_normalized IS NOT NULL;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS lock_version INTEGER NOT NULL DEFAULT 1;
 ALTER TABLE character ADD COLUMN IF NOT EXISTS lock_version INTEGER NOT NULL DEFAULT 1;
 ALTER TABLE character ADD COLUMN IF NOT EXISTS photo_position_x SMALLINT NOT NULL DEFAULT 50 CHECK (photo_position_x BETWEEN 0 AND 100);

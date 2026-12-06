@@ -5,17 +5,12 @@
     <div class="eyebrow">Безопасность аккаунта</div>
     <h1>Способы входа</h1>
     <p>Telegram уже привязан к этому профилю. Пароль необязателен: он позволяет входить в тот же аккаунт без Telegram.</p>
+    {% if success %}<div class="form-success">{{ success }}</div>{% endif %}
     {% if error %}<div class="form-error">{{ error }}</div>{% endif %}
-    {% if credentials %}<p>Текущий логин: <strong>{{ credentials.login }}</strong></p>{% endif %}
-    {% if recovery_codes %}
-    <div class="form-success recovery-codes">
-        <strong>Сохраните эти одноразовые коды сейчас</strong>
-        <p>Они больше не будут показаны. Каждый код позволяет сменить пароль один раз.</p>
-        <ol>{% for code in recovery_codes %}<li><code>{{ code }}</code></li>{% endfor %}</ol>
-    </div>
-    {% endif %}
     <form class="admin-form login-form" method="post" action="/account/security/password">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <h2>Логин и пароль</h2>
+        {% if credentials %}<p>Текущий логин: <strong>{{ credentials.login }}</strong></p>{% endif %}
         <label>Логин<input name="login" type="text" required minlength="3" maxlength="32" autocomplete="username" value="{{ credentials.login if credentials else '' }}"></label>
         {% if credentials %}<label>Текущий пароль<input name="current_password" type="password" required maxlength="128" autocomplete="current-password"></label>{% endif %}
         <label>{{ 'Новый пароль' if credentials else 'Пароль' }}<input name="new_password" type="password" required minlength="15" maxlength="128" autocomplete="new-password"></label>
@@ -23,12 +18,20 @@
         <small>Не менее 15 символов. Можно использовать пробелы и менеджер паролей.</small>
         <button class="button" type="submit">{{ 'Сменить пароль' if credentials else 'Добавить вход с паролем' }}</button>
     </form>
-    {% if credentials %}
-    <form class="admin-form login-form" method="post" action="/account/security/recovery-codes">
+    <form class="admin-form login-form" method="post" action="/account/security/email">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <h2>Новый набор кодов</h2>
-        <label>Текущий пароль<input name="current_password" type="password" required maxlength="128" autocomplete="current-password"></label>
-        <button class="button button-secondary" type="submit">Перевыпустить коды</button>
+        <h2>Почта для восстановления</h2>
+        {% if recovery_email.recovery_email_verified_at %}<p>Подтверждённый email: <strong>{{ recovery_email.recovery_email }}</strong></p>{% endif %}
+        <p>На этот адрес придёт одноразовая ссылка, если вы забудете пароль. Сначала нужно подтвердить email.</p>
+        <label>Email<input name="email" type="email" required maxlength="254" autocomplete="email" value="{{ recovery_email.recovery_email or '' }}"></label>
+        {% if credentials %}<label>Текущий пароль<input name="current_password" type="password" required maxlength="128" autocomplete="current-password"></label>{% endif %}
+        <button class="button button-secondary" type="submit">Отправить подтверждение</button>
+    </form>
+    {% if recovery_email.recovery_email_verified_at %}
+    <form class="admin-form login-form" method="post" action="/account/security/email/remove">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        {% if credentials %}<label>Текущий пароль для удаления email<input name="current_password" type="password" required maxlength="128" autocomplete="current-password"></label>{% endif %}
+        <button class="button button-quiet" type="submit">Удалить email восстановления</button>
     </form>
     {% endif %}
     <a class="text-link" href="/account">Вернуться в личный кабинет</a>

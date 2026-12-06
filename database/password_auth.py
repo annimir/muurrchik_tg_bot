@@ -1,19 +1,15 @@
 import hashlib
 import re
-import secrets
 from datetime import datetime, timedelta, timezone
 
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerifyMismatchError
 
-from database.auth import revoke_all_sessions
 from database.queries import db
 
 PASSWORD_MIN_LENGTH = 15
 PASSWORD_MAX_LENGTH = 128
-RECOVERY_CODE_COUNT = 10
 ATTEMPT_WINDOW = timedelta(minutes=15)
-RECOVERY_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 COMMON_PASSWORDS = {
     '123456789012345', 'password123456', 'qwerty123456789', 'пароль123456789',
     'paimon123456789', 'murrlestia12345',
@@ -159,36 +155,6 @@ def authenticate_password(login, password, ip_address=None):
     return credentials
 
 
-def _recovery_code():
-    return '-'.join(
-        ''.join(secrets.choice(RECOVERY_ALPHABET) for _ in range(4))
-        for _ in range(3)
-    )
-
-
-def _normalize_recovery_code(code):
-    return re.sub(r'[\s-]', '', code).upper()
-
-
-def _recovery_code_hash(user_id, code):
-    value = f'{user_id}:{_normalize_recovery_code(code)}'
-    return hashlib.sha256(value.encode()).hexdigest()
-
-
-def _replace_recovery_codes(user_id):
-    db(
-        'UPDATE auth_recovery_codes SET used_at = now() WHERE user_id = %s AND used_at IS NULL',
-        (user_id,),
-    ).close()
-    codes = [_recovery_code() for _ in range(RECOVERY_CODE_COUNT)]
-    for code in codes:
-        db(
-            'INSERT INTO auth_recovery_codes (user_id, code_hash) VALUES (%s, %s)',
-            (user_id, _recovery_code_hash(user_id, code)),
-        ).close()
-    return codes
-
-
 def set_user_password(user_id, login, password, current_password=None):
     login = validate_login(login)
     validate_password(password, login)
@@ -213,50 +179,13 @@ def set_user_password(user_id, login, password, current_password=None):
         ''',
         (user_id, login, normalize_login(login), password_hasher.hash(password)),
     ).close()
-    return _replace_recovery_codes(user_id)
 
 
-def regenerate_recovery_codes(user_id, current_password):
+def verify_password_if_required(user_id, current_password):
     credentials = get_password_credentials(user_id)
     if not credentials:
-        raise InvalidCredentialsError('Сначала задайте пароль')
+        return
     try:
-        password_hasher.verify(credentials['password_hash'], current_password)
+        password_hasher.verify(credentials['password_hash'], current_password or '')
     except (VerifyMismatchError, InvalidHashError):
         raise InvalidCredentialsError('Текущий пароль указан неверно') from None
-    return _replace_recovery_codes(user_id)
-
-
-def reset_password_with_recovery(login, recovery_code, new_password):
-    credentials = get_credentials_by_login(login)
-    validate_password(new_password, credentials['login'] if credentials else '')
-    new_hash = password_hasher.hash(new_password)
-    if not credentials:
-        password_hasher.verify(DUMMY_PASSWORD_HASH, 'dummy-password-for-timing')
-        return False
-    consumed = db(
-        '''
-        UPDATE auth_recovery_codes SET used_at = now()
-        WHERE user_id = %s AND code_hash = %s AND used_at IS NULL
-        RETURNING id
-        ''',
-        (credentials['user_id'], _recovery_code_hash(credentials['user_id'], recovery_code)),
-    ).one()
-    if not consumed:
-        password_hasher.verify(DUMMY_PASSWORD_HASH, 'dummy-password-for-timing')
-        return False
-    db(
-        '''
-        UPDATE user_password_credentials
-        SET password_hash = %s, password_changed_at = now()
-        WHERE user_id = %s
-        ''',
-        (new_hash, credentials['user_id']),
-    ).close()
-    db(
-        'UPDATE auth_recovery_codes SET used_at = now() WHERE user_id = %s AND used_at IS NULL',
-        (credentials['user_id'],),
-    ).close()
-    revoke_all_sessions(credentials['user_id'])
-    clear_login_failures(login, None)
-    return True

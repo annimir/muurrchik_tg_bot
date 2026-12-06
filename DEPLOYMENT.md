@@ -179,6 +179,7 @@ docker compose version
 - Telegram ID первого администратора;
 - `web.public_base_url` с HTTPS-доменом и `web.telegram_bot_username`;
 - `web.secure_cookies: true`.
+- параметры SMTP в секции `email` для подтверждения адреса и восстановления пароля.
 
 В `.env` вынести:
 

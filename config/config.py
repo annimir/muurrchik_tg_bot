@@ -33,6 +33,15 @@ class Config:
             "check_interval_seconds", 15 * 60,
         )
 
+        email = data.get("email", {})
+        self.email_smtp_host: str | None = email.get("smtp_host")
+        self.email_smtp_port: int = email.get("smtp_port", 587)
+        self.email_smtp_username: str | None = email.get("smtp_username")
+        self.email_smtp_password: str | None = email.get("smtp_password")
+        self.email_smtp_security: str = email.get("smtp_security", "starttls")
+        self.email_from_address: str = email.get("from_address", "noreply@localhost")
+        self.email_from_name: str = email.get("from_name", "Paimon")
+
         web = data.get("web", {})
         self.web_session_cookie_max_age_seconds: int = web.get(
             "session_cookie_max_age_seconds", 400 * 24 * 60 * 60,
