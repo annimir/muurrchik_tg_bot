@@ -5,13 +5,15 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.openapi.utils import get_openapi
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from web.auth import SESSION_COOKIE, read_admin_session, set_session_cookie
 from web.rendering import templates
 from web.routes import (
     account, admin, api_calendar_external, api_catalog, api_v1, auth_api, authentication, calendar,
-    calendar_activity, news, news_admin, public, tierlist_catalog_admin, tierlists, wishes,
+    calendar_activity, news, news_admin, public, staff_accounts_api, staff_api, staff_auth_api,
+    tierlist_catalog_admin, tierlists, wishes,
 )
 
 mimetypes.add_type('image/webp', '.webp')
@@ -42,6 +44,9 @@ def create_app():
     app.include_router(api_catalog.router)
     app.include_router(public.router)
     app.include_router(auth_api.router)
+    app.include_router(staff_api.router)
+    app.include_router(staff_auth_api.router)
+    app.include_router(staff_accounts_api.router)
     app.include_router(authentication.router)
     app.include_router(admin.router)
     app.include_router(wishes.router)
@@ -121,6 +126,8 @@ def create_app():
 
     @app.exception_handler(404)
     async def not_found(request: Request, exc):
+        if request.url.path.startswith('/api/staff'):
+            return JSONResponse({'detail': 'Страница не найдена'}, status_code=404)
         return templates.TemplateResponse(
             request=request, name='error.html',
             context={'message': 'Страница не найдена'}, status_code=404,
@@ -128,6 +135,8 @@ def create_app():
 
     @app.exception_handler(403)
     async def forbidden(request: Request, exc):
+        if request.url.path.startswith('/api/staff'):
+            return JSONResponse({'detail': exc.detail}, status_code=403)
         return templates.TemplateResponse(
             request=request, name='error.html',
             context={'message': exc.detail}, status_code=403,

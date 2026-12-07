@@ -57,6 +57,41 @@ CREATE TABLE IF NOT EXISTS auth_login_attempts (
     locked_until         TIMESTAMPTZ
 );
 
+CREATE TABLE IF NOT EXISTS staff_accounts (
+    id                   BIGSERIAL PRIMARY KEY,
+    login                TEXT NOT NULL,
+    login_normalized     TEXT NOT NULL UNIQUE,
+    display_name         TEXT NOT NULL,
+    role                 VARCHAR(16) NOT NULL CHECK (role IN ('OWNER', 'ADMIN', 'CONTENT')),
+    password_hash        TEXT NOT NULL,
+    is_active            BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at           TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at           TIMESTAMPTZ NOT NULL DEFAULT now(),
+    last_login_at        TIMESTAMPTZ,
+    password_changed_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS staff_sessions (
+    id                   BIGSERIAL PRIMARY KEY,
+    account_id           BIGINT NOT NULL REFERENCES staff_accounts(id) ON DELETE CASCADE,
+    token_hash           CHAR(64) NOT NULL UNIQUE,
+    csrf_token           TEXT NOT NULL,
+    created_at           TIMESTAMPTZ NOT NULL DEFAULT now(),
+    last_used_at         TIMESTAMPTZ NOT NULL DEFAULT now(),
+    revoked_at           TIMESTAMPTZ
+);
+
+CREATE INDEX IF NOT EXISTS staff_sessions_account_active_idx
+    ON staff_sessions (account_id, last_used_at DESC)
+    WHERE revoked_at IS NULL;
+
+CREATE TABLE IF NOT EXISTS staff_login_attempts (
+    key_hash             CHAR(64) PRIMARY KEY,
+    failed_count         INTEGER NOT NULL,
+    window_started_at    TIMESTAMPTZ NOT NULL,
+    locked_until         TIMESTAMPTZ
+);
+
 CREATE TABLE IF NOT EXISTS user_titles (
     id         SERIAL PRIMARY KEY,
     user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,

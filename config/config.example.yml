@@ -27,5 +27,6 @@ web:
   session_touch_interval_seconds: 300
   media_cache_dir: "data/media"
   public_base_url: "http://localhost:8000"
+  staff_base_url: "http://localhost:5174"
   telegram_bot_username: "your_bot_username"
   secure_cookies: false
