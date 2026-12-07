@@ -22,7 +22,7 @@ mimetypes.add_type('image/webp', '.webp')
 def create_app():
     app = FastAPI(
         title='P.A.I.M.O.N. — архив сообщества',
-        version='0.7.1',
+        version='0.8.0',
         docs_url=None,
         redoc_url=None,
         openapi_url='/api/v1/openapi.json',
