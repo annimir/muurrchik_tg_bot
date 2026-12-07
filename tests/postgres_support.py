@@ -22,6 +22,7 @@ if TEST_POSTGRES_DSN:
         web_session_touch_interval_seconds=300,
         web_media_cache_dir='data/test-media',
         web_public_base_url='http://testserver',
+        web_staff_base_url='http://localhost:5174',
         web_telegram_bot_username='test_bot',
         web_secure_cookies=False,
     )
@@ -36,7 +37,7 @@ class PostgresTestCase(unittest.IsolatedAsyncioTestCase):
             TRUNCATE users, tag, games, positions, affiliations, admins, chats,
             youtube_publications, youtube_api_usage, admin_audit_log, wish_events,
             news_posts, calendar_event, calendar_activity_cycle, calendar_activity,
-            auth_login_attempts
+            auth_login_attempts, staff_accounts, staff_login_attempts
             RESTART IDENTITY CASCADE
             '''
         ).close()

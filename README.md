@@ -200,6 +200,28 @@ python -m web.chat_insights result.json
 - скрывать материалы из публичной коллекции;
 - просматривать журнал действий администраторов.
 
+### Staff-дашборд
+
+Новый React-интерфейс `staff.murrlestia.ru` использует приватный `GET /api/staff/dashboard`
+с реальными показателями сообщества, динамикой публикаций, подписками, рейтингами тегов и
+аудитом. Маршрут принимает `day`, `period`, `date_from` и `date_to`, отвечает только на
+staff-host и требует действующую административную сессию: аноним получает `401`, обычный
+участник — `403`. Публичный `/api/v1` и его OpenAPI-схема не включают staff-контракты.
+
+Staff имеет независимую от Telegram-пользователей модель: `staff_accounts` хранит рабочие
+логины, Argon2id-хеши и роли, `staff_sessions` — сессии с отдельной cookie, а
+`staff_login_attempts` — ограничение перебора. Таблицы `users`, `admins` и `auth_sessions`
+не используются. Вход выполняется через `/api/staff/auth`, cookie `murrlestia_staff_session`
+остаётся host-only без общего `Domain`, параметр `staff_base_url` задаёт разрешённый host.
+
+Роли: `OWNER` имеет весь функционал и управляет рабочими аккаунтами, `ADMIN` — весь
+функционал панели без управления аккаунтами, `CONTENT` — CRUD новостей и модерацию медиа и
+тирлистов. Управление аккаунтами доступно через `/api/staff/accounts` только владельцу;
+нельзя удалить или понизить себя и последнего активного `OWNER`. Смена роли, отключение и
+смена пароля отзывают соответствующие сессии. Первый аккаунт создаётся интерактивно:
+`python -m database.staff_auth owner_login "Главный админ" --role OWNER`. Пароль не передаётся
+в командной строке. Старый `/admin` и авторизация публичного личного кабинета не изменены.
+
 ### Канонический каталог персонажей
 
 `character_catalog` — единая запись игрового персонажа для тирлистов, календаря,
@@ -299,6 +321,7 @@ web:
   session_touch_interval_seconds: 300
   media_cache_dir: "data/media"
   public_base_url: "https://paimon.example.com"
+  staff_base_url: "https://staff.paimon.example.com"
   telegram_bot_username: "your_bot_username"
   secure_cookies: true
 ```

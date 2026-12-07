@@ -1279,4 +1279,12 @@ def get_tag_subscription_popularity():
 
 
 def get_recent_audit(limit=10):
-    return db('SELECT * FROM admin_audit_log ORDER BY created_at DESC LIMIT %s', (limit,)).all()
+    return db(
+        '''
+        SELECT a.*, u.tag AS admin_tag
+        FROM admin_audit_log a
+        LEFT JOIN users u ON u.tg_id = a.admin_tg_id
+        ORDER BY a.created_at DESC LIMIT %s
+        ''',
+        (limit,),
+    ).all()

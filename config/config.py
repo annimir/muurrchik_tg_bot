@@ -42,6 +42,7 @@ class Config:
         )
         self.web_media_cache_dir: str = web.get("media_cache_dir", "data/media")
         self.web_public_base_url: str = web.get("public_base_url", "http://localhost:8000")
+        self.web_staff_base_url: str = web.get("staff_base_url", "http://localhost:5174")
         self.web_telegram_bot_username: str = web.get("telegram_bot_username", "")
         self.web_secure_cookies: bool = web.get("secure_cookies", False)
 

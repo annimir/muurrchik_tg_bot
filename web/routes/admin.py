@@ -1,4 +1,4 @@
-from datetime import date, datetime, time, timedelta, timezone
+from datetime import date
 from urllib.parse import urlparse
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
@@ -39,13 +39,14 @@ from web.queries import (
     delete_admin_user_title, delete_character, get_admin_affiliation, get_admin_character,
     get_admin_overview, get_admin_player, get_admin_tag, get_admin_tag_character_links,
     get_daily_analytics, get_public_user_characters, get_recent_audit,
-    get_tag_popularity_for_day, get_tag_subscription_popularity, get_tag_usage_bounds,
+    get_tag_popularity_for_day, get_tag_subscription_popularity,
     get_tag_usage_series, list_admin_affiliations, list_admin_character_affiliations,
     list_admin_character_tag_links, list_admin_characters, list_admin_games, list_admin_media,
     list_admin_players, list_admin_tags, list_admin_users, list_games,
     remove_admin_character_affiliation, set_media_visibility, update_admin_affiliation,
     update_admin_player, update_admin_position, update_admin_tag_status, update_character,
 )
+from web.dashboard import TAG_USAGE_PERIODS, TAG_USAGE_PERIOD_LABELS, resolve_tag_usage_period
 from web.media import get_media_store
 from web.login_pages import render_login_page
 from web.rendering import templates
@@ -72,58 +73,10 @@ async def logout(request: Request, _=Depends(require_admin), __=Depends(csrf_pro
     return create_logout_response(request, '/admin/login')
 
 
-TAG_USAGE_PERIODS = (
-    ('all', 'За весь период'),
-    ('hour', 'За час'),
-    ('day', 'За день'),
-    ('week', 'За неделю'),
-    ('two_weeks', 'За две недели'),
-    ('custom', 'Выбранный период'),
-)
-TAG_USAGE_PERIOD_LABELS = dict(TAG_USAGE_PERIODS)
-
-
-def _resolve_tag_usage_period(period, date_from=None, date_to=None):
-    if period not in TAG_USAGE_PERIOD_LABELS:
-        raise ValueError('Неизвестный период статистики')
-    now = datetime.now(timezone.utc)
-    if period == 'custom':
-        if not date_from or not date_to:
-            raise ValueError('Укажите даты начала и окончания периода')
-        if date_from > date_to:
-            raise ValueError('Дата начала не может быть позже даты окончания')
-        start = datetime.combine(date_from, time.min, tzinfo=timezone.utc)
-        end = datetime.combine(date_to + timedelta(days=1), time.min, tzinfo=timezone.utc)
-    elif period == 'all':
-        first_usage = get_tag_usage_bounds()['first']
-        start = first_usage or now - timedelta(days=14)
-        end = now
-    else:
-        duration = {
-            'hour': timedelta(hours=1),
-            'day': timedelta(days=1),
-            'week': timedelta(days=7),
-            'two_weeks': timedelta(days=14),
-        }[period]
-        start = now - duration
-        end = now
-
-    duration = end - start
-    if period == 'hour':
-        interval, label_format = '5 minutes', '%H:%M'
-    elif duration <= timedelta(days=2):
-        interval, label_format = '1 hour', '%d.%m %H:%M'
-    elif duration <= timedelta(days=60):
-        interval, label_format = '1 day', '%d.%m'
-    else:
-        interval, label_format = '1 month', '%m.%Y'
-    return {'start': start, 'end': end, 'interval': interval, 'label_format': label_format}
-
-
 def _tag_usage_context(period, date_from='', date_to=''):
     selected_date_from = date.fromisoformat(date_from) if date_from else None
     selected_date_to = date.fromisoformat(date_to) if date_to else None
-    usage_period = _resolve_tag_usage_period(period, selected_date_from, selected_date_to)
+    usage_period = resolve_tag_usage_period(period, selected_date_from, selected_date_to)
     usage_rows = get_tag_usage_series(
         usage_period['start'], usage_period['end'], usage_period['interval'],
     )
