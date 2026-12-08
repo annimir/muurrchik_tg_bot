@@ -1,7 +1,7 @@
 import json
 
 from database.queries import db
-from database.staff_content import _audit
+from database.staff_audit import record_staff_audit as _audit
 from services import tierlist_catalog as catalog
 
 

@@ -294,6 +294,9 @@ ALTER TABLE calendar_event
 CREATE INDEX IF NOT EXISTS idx_calendar_event_dates
     ON calendar_event (game_code, start_date, end_date);
 
+ALTER TABLE calendar_event ADD COLUMN IF NOT EXISTS staff_account_id BIGINT
+    REFERENCES staff_accounts(id) ON DELETE SET NULL;
+
 CREATE TABLE IF NOT EXISTS calendar_activity (
     id            SERIAL PRIMARY KEY,
     game_code     TEXT NOT NULL REFERENCES games(code) ON DELETE CASCADE,
@@ -598,6 +601,9 @@ CREATE TABLE IF NOT EXISTS wish_events (
 
 CREATE UNIQUE INDEX IF NOT EXISTS one_active_wish_event
     ON wish_events (status) WHERE status = 'ACTIVE';
+
+ALTER TABLE wish_events ADD COLUMN IF NOT EXISTS staff_account_id BIGINT
+    REFERENCES staff_accounts(id) ON DELETE SET NULL;
 
 CREATE TABLE IF NOT EXISTS wish_banners (
     id          SERIAL PRIMARY KEY,

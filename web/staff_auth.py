@@ -9,8 +9,8 @@ from database.staff_auth import get_staff_session, role_permissions
 STAFF_SESSION_COOKIE = 'murrlestia_staff_session'
 STAFF_PREAUTH_COOKIE = 'murrlestia_staff_login_csrf'
 STAFF_ROUTE_SECTIONS = {
-    '', 'account', 'accounts', 'affiliations', 'assistance', 'calendar', 'characters',
-    'games', 'media', 'news', 'players', 'tags', 'tierlist-catalog', 'wishes',
+    '', 'account', 'accounts', 'affiliations', 'assistance', 'audit', 'calendar', 'characters',
+    'games', 'media', 'news', 'players', 'settings', 'tags', 'tierlist-catalog', 'wishes',
 }
 
 

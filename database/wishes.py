@@ -37,7 +37,12 @@ STANDARD_THREE_WEAPONS = (
 )
 
 
-def _audit(tx, admin_tg_id, action, entity_type, entity_id):
+def _audit(tx, admin_tg_id, action, entity_type, entity_id, staff_account_id=None):
+    if staff_account_id is not None:
+        from database.staff_audit import record_staff_audit
+
+        record_staff_audit(tx, staff_account_id, action, entity_type, entity_id)
+        return
     tx(
         '''
         INSERT INTO admin_audit_log (admin_tg_id, action, entity_type, entity_id)
@@ -102,22 +107,24 @@ def _copy_content(tx, source_event_id, target_event_id):
         ).close()
 
 
-def _create_event(tx, period, allowance, admin_tg_id, source=None):
+def _create_event(tx, period, allowance, admin_tg_id, source=None, staff_account_id=None):
     if source:
         tx("UPDATE wish_events SET status = 'ARCHIVED' WHERE id = %s", (source['id'],)).close()
     row = tx(
         '''
-        INSERT INTO wish_events (period, pull_allowance, reset_from_id, created_by)
-        VALUES (%s, %s, %s, %s) RETURNING *
+        INSERT INTO wish_events (period, pull_allowance, reset_from_id, created_by, staff_account_id)
+        VALUES (%s, %s, %s, %s, %s) RETURNING *
         ''',
-        (period, allowance, source['id'] if source else None, admin_tg_id),
+        (period, allowance, source['id'] if source else None, admin_tg_id, staff_account_id),
     ).one()
     if source:
         _copy_content(tx, source['id'], row['id'])
     else:
         _add_default_banner(tx, row['id'], 'Myriad Patterns Unfold', 'Mitya')
         _add_default_banner(tx, row['id'], 'Chanson of Many Waters', 'Furina')
-    if admin_tg_id:
+    if staff_account_id is not None:
+        _audit(tx, admin_tg_id, 'create', 'wish_event', row['id'], staff_account_id)
+    elif admin_tg_id:
         _audit(tx, admin_tg_id, 'create', 'wish_event', row['id'])
     return row
 
@@ -333,7 +340,7 @@ def calculate_wish_winners(event_id):
     return list_wish_winners(event_id)
 
 
-def set_wish_allowance(admin_tg_id, event_id, allowance):
+def set_wish_allowance(admin_tg_id, event_id, allowance, staff_account_id=None):
     with db.transaction() as tx:
         event = tx('SELECT * FROM wish_events WHERE id = %s FOR UPDATE', (event_id,)).one()
         if not event:
@@ -352,20 +359,20 @@ def set_wish_allowance(admin_tg_id, event_id, allowance):
             'UPDATE wish_events SET pull_allowance = %s WHERE id = %s',
             (allowance, event_id),
         ).close()
-        _audit(tx, admin_tg_id, 'update', 'wish_event', event_id)
+        _audit(tx, admin_tg_id, 'update', 'wish_event', event_id, staff_account_id)
 
 
-def restart_wish_event(admin_tg_id, event_id):
+def restart_wish_event(admin_tg_id, event_id, staff_account_id=None):
     with db.transaction() as tx:
         source = tx("SELECT * FROM wish_events WHERE id = %s AND status = 'ACTIVE' FOR UPDATE", (event_id,)).one()
         if not source:
             raise ValueError('Активный ивент не найден')
         return _create_event(
-            tx, source['period'], source['pull_allowance'], admin_tg_id, source,
+            tx, source['period'], source['pull_allowance'], admin_tg_id, source, staff_account_id,
         )
 
 
-def create_wish_banner(admin_tg_id, event_id, name):
+def create_wish_banner(admin_tg_id, event_id, name, staff_account_id=None):
     with db.transaction() as tx:
         row = tx(
             'INSERT INTO wish_banners (event_id, name) VALUES (%s, %s) ON CONFLICT DO NOTHING RETURNING id',
@@ -373,11 +380,11 @@ def create_wish_banner(admin_tg_id, event_id, name):
         ).one()
         if not row:
             raise ValueError('Баннер с таким названием уже существует')
-        _audit(tx, admin_tg_id, 'create', 'wish_banner', row['id'])
+        _audit(tx, admin_tg_id, 'create', 'wish_banner', row['id'], staff_account_id)
         return row['id']
 
 
-def set_wish_banner_active(admin_tg_id, banner_id, active):
+def set_wish_banner_active(admin_tg_id, banner_id, active, staff_account_id=None):
     with db.transaction() as tx:
         row = tx(
             'UPDATE wish_banners SET is_active = %s WHERE id = %s RETURNING id',
@@ -385,11 +392,12 @@ def set_wish_banner_active(admin_tg_id, banner_id, active):
         ).one()
         if not row:
             raise ValueError('Баннер не найден')
-        _audit(tx, admin_tg_id, 'update', 'wish_banner', banner_id)
+        _audit(tx, admin_tg_id, 'update', 'wish_banner', banner_id, staff_account_id)
 
 
 def add_wish_item(
     admin_tg_id, banner_id, name, rarity, item_type, featured, image_url=None, display_name=None,
+    staff_account_id=None,
 ):
     localization = get_item_localization(name)
     image_url = image_url or localization.get('local_url')
@@ -404,13 +412,13 @@ def add_wish_item(
         ).one()
         if not row:
             raise ValueError('Такой предмет уже есть в баннере')
-        _audit(tx, admin_tg_id, 'create', 'wish_item', row['id'])
+        _audit(tx, admin_tg_id, 'create', 'wish_item', row['id'], staff_account_id)
         return row['id']
 
 
-def delete_wish_item(admin_tg_id, item_id):
+def delete_wish_item(admin_tg_id, item_id, staff_account_id=None):
     with db.transaction() as tx:
         row = tx('DELETE FROM wish_items WHERE id = %s RETURNING id', (item_id,)).one()
         if not row:
             raise ValueError('Предмет не найден')
-        _audit(tx, admin_tg_id, 'delete', 'wish_item', item_id)
+        _audit(tx, admin_tg_id, 'delete', 'wish_item', item_id, staff_account_id)

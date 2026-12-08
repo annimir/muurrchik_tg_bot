@@ -37,7 +37,7 @@ def _validate_level(level):
 
 def update_wish_reward_rule(
     admin_tg_id, code, reward, threshold, daily_limit=None, monthly_limit=None, is_active=True,
-    levels=None,
+    levels=None, staff_account_id=None,
 ):
     _validate_level({'reward': reward, 'threshold': threshold})
     if daily_limit is not None and daily_limit < 1:
@@ -80,19 +80,24 @@ def update_wish_reward_rule(
                     ''',
                     (code, level['level'], level['threshold'], level['reward']),
                 ).close()
-        tx(
-            '''
-            INSERT INTO admin_audit_log (admin_tg_id, action, entity_type, entity_id, details)
-            VALUES (%s, 'update', 'wish_reward_rule', %s, %s::jsonb)
-            ''',
-            (
-                admin_tg_id, code,
-                json.dumps({
-                    'reward': reward, 'threshold': threshold, 'is_active': is_active,
-                    'levels': normalized_levels,
-                }),
-            ),
-        ).close()
+        details = {
+            'reward': reward, 'threshold': threshold, 'is_active': is_active,
+            'levels': normalized_levels,
+        }
+        if staff_account_id is not None:
+            from database.staff_audit import record_staff_audit
+
+            record_staff_audit(
+                tx, staff_account_id, 'update', 'wish_reward_rule', code, details,
+            )
+        else:
+            tx(
+                '''
+                INSERT INTO admin_audit_log (admin_tg_id, action, entity_type, entity_id, details)
+                VALUES (%s, 'update', 'wish_reward_rule', %s, %s::jsonb)
+                ''',
+                (admin_tg_id, code, json.dumps(details)),
+            ).close()
 
 
 def _rule_levels_tx(tx, rule_code):

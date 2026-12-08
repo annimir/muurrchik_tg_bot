@@ -37,7 +37,12 @@ def _values(game_code, title, description, event_type, start_date, end_date, url
     return game_code, title, description, event_type, start_date, end_date, url or None
 
 
-def _audit(tx, admin_tg_id, action, event_id, details):
+def _audit(tx, admin_tg_id, action, event_id, details, staff_account_id=None):
+    if staff_account_id is not None:
+        from database.staff_audit import record_staff_audit
+
+        record_staff_audit(tx, staff_account_id, action, 'calendar_event', event_id, details)
+        return
     tx(
         '''
         INSERT INTO admin_audit_log (admin_tg_id, action, entity_type, entity_id, details)
@@ -102,6 +107,7 @@ def list_character_birthdays():
 
 def create_calendar_event(
     admin_tg_id, game_code, title, description, event_type, start_date, end_date, url='',
+    staff_account_id=None,
 ):
     values = _values(game_code, title, description, event_type, start_date, end_date, url)
     with db.transaction() as tx:
@@ -109,17 +115,19 @@ def create_calendar_event(
         row = tx(
             '''
             INSERT INTO calendar_event (
-                game_code, title, description, event_type, start_date, end_date, url, created_by
-            ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s) RETURNING *
+                game_code, title, description, event_type, start_date, end_date, url,
+                created_by, staff_account_id
+            ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING *
             ''',
-            (*values, admin_tg_id),
+            (*values, admin_tg_id, staff_account_id),
         ).one()
-        _audit(tx, admin_tg_id, 'create', row['id'], {'title': row['title']})
+        _audit(tx, admin_tg_id, 'create', row['id'], {'title': row['title']}, staff_account_id)
         return row
 
 
 def update_calendar_event(
     admin_tg_id, event_id, game_code, title, description, event_type, start_date, end_date, url='',
+    staff_account_id=None,
 ):
     values = _values(game_code, title, description, event_type, start_date, end_date, url)
     with db.transaction() as tx:
@@ -135,13 +143,13 @@ def update_calendar_event(
         ).one()
         if not row:
             raise ValueError('Событие не найдено')
-        _audit(tx, admin_tg_id, 'update', event_id, {'title': row['title']})
+        _audit(tx, admin_tg_id, 'update', event_id, {'title': row['title']}, staff_account_id)
         return row
 
 
-def delete_calendar_event(admin_tg_id, event_id):
+def delete_calendar_event(admin_tg_id, event_id, staff_account_id=None):
     with db.transaction() as tx:
         row = tx('DELETE FROM calendar_event WHERE id = %s RETURNING title', (event_id,)).one()
         if not row:
             raise ValueError('Событие не найдено')
-        _audit(tx, admin_tg_id, 'delete', event_id, {'title': row['title']})
+        _audit(tx, admin_tg_id, 'delete', event_id, {'title': row['title']}, staff_account_id)

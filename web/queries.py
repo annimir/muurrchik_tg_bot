@@ -515,7 +515,7 @@ def get_admin_tag_character_links(tag_id):
     ).all()
 
 
-def update_admin_tag_status(admin_tg_id, tag_id, status):
+def update_admin_tag_status(admin_tg_id, tag_id, status, staff_account_id=None):
     if status not in {'ACTIVE', 'DELETED', 'BLOCKED'}:
         raise ValueError('Неизвестный статус тега')
     with db.transaction() as tx:
@@ -525,10 +525,10 @@ def update_admin_tag_status(admin_tg_id, tag_id, status):
         tx('UPDATE tag SET status = %s WHERE id = %s', (status, tag_id)).close()
         _audit(tx, admin_tg_id, 'update', 'tag', tag_id, {
             'name': tag['name'], 'from_status': tag['status'], 'to_status': status,
-        })
+        }, staff_account_id=staff_account_id)
 
 
-def delete_admin_tag(admin_tg_id, tag_id):
+def delete_admin_tag(admin_tg_id, tag_id, staff_account_id=None):
     with db.transaction() as tx:
         tag = tx('SELECT id, name FROM tag WHERE id = %s FOR UPDATE', (tag_id,)).one()
         if not tag:
@@ -537,10 +537,10 @@ def delete_admin_tag(admin_tg_id, tag_id):
         tx('DELETE FROM tag WHERE id = %s', (tag_id,)).close()
         _audit(tx, admin_tg_id, 'delete', 'tag', tag_id, {
             'name': tag['name'], 'tag_usage_count': usage_count,
-        })
+        }, staff_account_id=staff_account_id)
 
 
-def add_admin_tag_alias(admin_tg_id, tag_id, alias, character_id=None):
+def add_admin_tag_alias(admin_tg_id, tag_id, alias, character_id=None, staff_account_id=None):
     with db.transaction() as tx:
         tag = tx('SELECT id, name, status FROM tag WHERE id = %s FOR UPDATE', (tag_id,)).one()
         if not tag or tag['status'] != 'ACTIVE':
@@ -608,11 +608,11 @@ def add_admin_tag_alias(admin_tg_id, tag_id, alias, character_id=None):
             link_tag_to_catalog_by_name(tag_id, alias, 'alias')
         _audit(tx, admin_tg_id, 'create', 'tag_alias', row['id'], {
             'tag_id': tag_id, 'alias': alias, 'character_id': character_id,
-        })
+        }, staff_account_id=staff_account_id)
         return row
 
 
-def delete_admin_tag_alias(admin_tg_id, alias_id):
+def delete_admin_tag_alias(admin_tg_id, alias_id, staff_account_id=None):
     with db.transaction() as tx:
         row = tx(
             'DELETE FROM tag_alias WHERE id = %s RETURNING id, tag_id, alias, catalog_id',
@@ -627,7 +627,7 @@ def delete_admin_tag_alias(admin_tg_id, alias_id):
             ).close()
         _audit(tx, admin_tg_id, 'delete', 'tag_alias', alias_id, {
             'tag_id': row['tag_id'], 'alias': row['alias'],
-        })
+        }, staff_account_id=staff_account_id)
 
 
 def list_admin_affiliations(search=''):
@@ -748,7 +748,7 @@ def _check_affiliation_name_free(tx, name, parent_id, exclude_id=None):
         raise ValueError('Принадлежность с таким именем уже существует на этом уровне')
 
 
-def create_admin_affiliation(admin_tg_id, name, parent_id=None):
+def create_admin_affiliation(admin_tg_id, name, parent_id=None, staff_account_id=None):
     with db.transaction() as tx:
         _validate_affiliation_parent(tx, parent_id)
         _check_affiliation_name_free(tx, name, parent_id)
@@ -758,11 +758,11 @@ def create_admin_affiliation(admin_tg_id, name, parent_id=None):
         ).one()
         _audit(tx, admin_tg_id, 'create', 'affiliation', row['id'], {
             'name': name, 'parent_id': parent_id,
-        })
+        }, staff_account_id=staff_account_id)
         return row
 
 
-def update_admin_affiliation(admin_tg_id, affiliation_id, name, parent_id=None):
+def update_admin_affiliation(admin_tg_id, affiliation_id, name, parent_id=None, staff_account_id=None):
     with db.transaction() as tx:
         current = tx('SELECT id, name, parent_id FROM affiliations WHERE id = %s', (affiliation_id,)).one()
         if not current:
@@ -775,10 +775,10 @@ def update_admin_affiliation(admin_tg_id, affiliation_id, name, parent_id=None):
         ).close()
         _audit(tx, admin_tg_id, 'update', 'affiliation', affiliation_id, {
             'from': dict(current), 'to': {'name': name, 'parent_id': parent_id},
-        })
+        }, staff_account_id=staff_account_id)
 
 
-def delete_admin_affiliation(admin_tg_id, affiliation_id):
+def delete_admin_affiliation(admin_tg_id, affiliation_id, staff_account_id=None):
     with db.transaction() as tx:
         row = tx(
             'DELETE FROM affiliations WHERE id = %s RETURNING id, name, parent_id',
@@ -788,10 +788,10 @@ def delete_admin_affiliation(admin_tg_id, affiliation_id):
             raise ValueError('Принадлежность не найдена')
         _audit(tx, admin_tg_id, 'delete', 'affiliation', affiliation_id, {
             'name': row['name'], 'parent_id': row['parent_id'],
-        })
+        }, staff_account_id=staff_account_id)
 
 
-def add_admin_character_affiliation(admin_tg_id, character_id, affiliation_id):
+def add_admin_character_affiliation(admin_tg_id, character_id, affiliation_id, staff_account_id=None):
     with db.transaction() as tx:
         if not tx('SELECT id FROM character WHERE id = %s', (character_id,)).one():
             raise ValueError('Персонаж не найден')
@@ -808,10 +808,10 @@ def add_admin_character_affiliation(admin_tg_id, character_id, affiliation_id):
             raise ValueError('Эта принадлежность уже назначена персонажу')
         _audit(tx, admin_tg_id, 'assign', 'character_affiliation', character_id, {
             'affiliation_id': affiliation_id,
-        })
+        }, staff_account_id=staff_account_id)
 
 
-def remove_admin_character_affiliation(admin_tg_id, character_id, affiliation_id):
+def remove_admin_character_affiliation(admin_tg_id, character_id, affiliation_id, staff_account_id=None):
     with db.transaction() as tx:
         row = tx(
             '''
@@ -825,7 +825,7 @@ def remove_admin_character_affiliation(admin_tg_id, character_id, affiliation_id
             raise ValueError('Такой привязки у персонажа нет')
         _audit(tx, admin_tg_id, 'unassign', 'character_affiliation', character_id, {
             'affiliation_id': affiliation_id,
-        })
+        }, staff_account_id=staff_account_id)
 
 
 def list_admin_players():
@@ -877,7 +877,7 @@ def list_admin_games():
     ).all()
 
 
-def create_admin_game(admin_tg_id, name, code):
+def create_admin_game(admin_tg_id, name, code, staff_account_id=None):
     with db.transaction() as tx:
         if tx('SELECT 1 FROM games WHERE lower(name) = lower(%s)', (name,)).one():
             raise ValueError('Игра с таким названием уже существует')
@@ -887,19 +887,21 @@ def create_admin_game(admin_tg_id, name, code):
             code = f'{base_code}_{suffix}'
             suffix += 1
         tx('INSERT INTO games (code, name) VALUES (%s, %s)', (code, name)).close()
-        _audit(tx, admin_tg_id, 'create', 'game', code, {'name': name})
+        _audit(tx, admin_tg_id, 'create', 'game', code, {'name': name}, staff_account_id)
         return code
 
 
-def delete_admin_game(admin_tg_id, code):
+def delete_admin_game(admin_tg_id, code, staff_account_id=None):
     with db.transaction() as tx:
         game = tx('DELETE FROM games WHERE code = %s RETURNING name', (code,)).one()
         if not game:
             raise ValueError('Игра не найдена')
-        _audit(tx, admin_tg_id, 'delete', 'game', code, {'name': game['name']})
+        _audit(tx, admin_tg_id, 'delete', 'game', code, {'name': game['name']}, staff_account_id)
 
 
-def update_admin_player(admin_tg_id, user_id, bio, birthday, game_codes, chat_position, version):
+def update_admin_player(
+    admin_tg_id, user_id, bio, birthday, game_codes, chat_position, version, staff_account_id=None,
+):
     game_codes = sorted(set(game_codes))
     with db.transaction() as tx:
         current = tx(
@@ -949,10 +951,10 @@ def update_admin_player(admin_tg_id, user_id, bio, birthday, game_codes, chat_po
         _audit(tx, admin_tg_id, 'update', 'user', user_id, {
             'birthday': birthday, 'games': game_codes, 'bio_length': len(bio),
             'chat_position': chat_position,
-        })
+        }, staff_account_id=staff_account_id)
 
 
-def add_admin_user_title(admin_tg_id, user_id, name):
+def add_admin_user_title(admin_tg_id, user_id, name, staff_account_id=None):
     with db.transaction() as tx:
         if not tx('SELECT id FROM users WHERE id = %s AND left_at IS NULL', (user_id,)).one():
             raise ValueError('Игрок не найден')
@@ -967,11 +969,11 @@ def add_admin_user_title(admin_tg_id, user_id, name):
             raise ValueError('У игрока уже есть такой титул')
         _audit(tx, admin_tg_id, 'create', 'user_title', row['id'], {
             'user_id': user_id, 'name': name,
-        })
+        }, staff_account_id=staff_account_id)
         return row['id']
 
 
-def delete_admin_user_title(admin_tg_id, user_id, title_id):
+def delete_admin_user_title(admin_tg_id, user_id, title_id, staff_account_id=None):
     with db.transaction() as tx:
         row = tx(
             'DELETE FROM user_titles WHERE id = %s AND user_id = %s RETURNING name',
@@ -981,7 +983,7 @@ def delete_admin_user_title(admin_tg_id, user_id, title_id):
             raise ValueError('Титул не найден')
         _audit(tx, admin_tg_id, 'delete', 'user_title', title_id, {
             'user_id': user_id, 'name': row['name'],
-        })
+        }, staff_account_id=staff_account_id)
 
 
 def list_admin_characters():
@@ -999,7 +1001,12 @@ def list_admin_media(limit=50):
     return list_media(limit=limit, public_only=False)
 
 
-def _audit(tx, admin_tg_id, action, entity_type, entity_id, details=None):
+def _audit(tx, admin_tg_id, action, entity_type, entity_id, details=None, staff_account_id=None):
+    if staff_account_id is not None:
+        from database.staff_audit import record_staff_audit
+
+        record_staff_audit(tx, staff_account_id, action, entity_type, entity_id, details)
+        return
     import json
 
     tx(
@@ -1011,7 +1018,7 @@ def _audit(tx, admin_tg_id, action, entity_type, entity_id, details=None):
     ).close()
 
 
-def create_admin_position(admin_tg_id, name):
+def create_admin_position(admin_tg_id, name, staff_account_id=None):
     with db.transaction() as tx:
         row = tx(
             'INSERT INTO positions (name) VALUES (%s) ON CONFLICT DO NOTHING RETURNING id',
@@ -1019,11 +1026,11 @@ def create_admin_position(admin_tg_id, name):
         ).one()
         if not row:
             raise ValueError('Должность с таким названием уже существует')
-        _audit(tx, admin_tg_id, 'create', 'position', row['id'], {'name': name})
+        _audit(tx, admin_tg_id, 'create', 'position', row['id'], {'name': name}, staff_account_id)
         return row['id']
 
 
-def update_admin_position(admin_tg_id, position_id, name):
+def update_admin_position(admin_tg_id, position_id, name, staff_account_id=None):
     with db.transaction() as tx:
         current = tx('SELECT id, name FROM positions WHERE id = %s FOR UPDATE', (position_id,)).one()
         if not current:
@@ -1036,15 +1043,15 @@ def update_admin_position(admin_tg_id, position_id, name):
         tx('UPDATE positions SET name = %s WHERE id = %s', (name, position_id)).close()
         _audit(tx, admin_tg_id, 'update', 'position', position_id, {
             'from_name': current['name'], 'to_name': name,
-        })
+        }, staff_account_id=staff_account_id)
 
 
-def delete_admin_position(admin_tg_id, position_id):
+def delete_admin_position(admin_tg_id, position_id, staff_account_id=None):
     with db.transaction() as tx:
         row = tx('DELETE FROM positions WHERE id = %s RETURNING name', (position_id,)).one()
         if not row:
             raise ValueError('Должность не найдена')
-        _audit(tx, admin_tg_id, 'delete', 'position', position_id, {'name': row['name']})
+        _audit(tx, admin_tg_id, 'delete', 'position', position_id, {'name': row['name']}, staff_account_id)
 
 
 def _validate_character_position(tx, position_id, character_id=None):
@@ -1056,7 +1063,7 @@ def _validate_character_position(tx, position_id, character_id=None):
 
 def create_character(
     admin_tg_id, owner_user_id, name, birth_date=None, description=None, is_primary=False,
-    position_id=None, wiki_url=None, photo_file_id=None, catalog_id=None,
+    position_id=None, wiki_url=None, photo_file_id=None, catalog_id=None, staff_account_id=None,
 ):
     from services.character_catalog import resolve_catalog_for_character, sync_catalog_birthday
 
@@ -1092,11 +1099,11 @@ def create_character(
         ).one()
         _audit(tx, admin_tg_id, 'create', 'character', row['id'], {
             'owner_user_id': owner_user_id, 'name': name, 'position_id': position_id,
-        })
+        }, staff_account_id=staff_account_id)
         return row['id']
 
 
-def assign_character(admin_tg_id, character_id, owner_user_id, is_primary=False):
+def assign_character(admin_tg_id, character_id, owner_user_id, is_primary=False, staff_account_id=None):
     with db.transaction() as tx:
         character = tx('SELECT * FROM character WHERE id = %s FOR UPDATE', (character_id,)).one()
         if not character:
@@ -1118,7 +1125,7 @@ def assign_character(admin_tg_id, character_id, owner_user_id, is_primary=False)
         ).close()
         _audit(tx, admin_tg_id, 'assign', 'character', character_id, {
             'from_user_id': character['owner_user_id'], 'to_user_id': owner_user_id,
-        })
+        }, staff_account_id=staff_account_id)
 
 
 def get_admin_character(character_id):
@@ -1128,7 +1135,7 @@ def get_admin_character(character_id):
 def update_character(
     admin_tg_id, character_id, name, birth_date=None, description=None, wiki_url=None,
     position_id=None, version=None, photo_file_id=_UNSET,
-    photo_position_x=50, photo_position_y=50, catalog_id=None,
+    photo_position_x=50, photo_position_y=50, catalog_id=None, staff_account_id=None,
 ):
     with db.transaction() as tx:
         current = tx(
@@ -1169,10 +1176,10 @@ def update_character(
         ).close()
         _audit(tx, admin_tg_id, 'update', 'character', character_id, {
             'name': name, 'position_id': position_id, 'photo_changed': photo_file_id is not _UNSET,
-        })
+        }, staff_account_id=staff_account_id)
 
 
-def delete_character(admin_tg_id, character_id):
+def delete_character(admin_tg_id, character_id, staff_account_id=None):
     with db.transaction() as tx:
         character = tx('DELETE FROM character WHERE id = %s RETURNING *', (character_id,)).one()
         if not character:
@@ -1186,7 +1193,7 @@ def delete_character(admin_tg_id, character_id):
                 ''',
                 (character['owner_user_id'],),
             ).close()
-        _audit(tx, admin_tg_id, 'delete', 'character', character_id, {'name': character['name']})
+        _audit(tx, admin_tg_id, 'delete', 'character', character_id, {'name': character['name']}, staff_account_id)
 
 
 def set_media_visibility(admin_tg_id, usage_id, is_public):

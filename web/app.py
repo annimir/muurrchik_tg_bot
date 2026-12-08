@@ -12,8 +12,10 @@ from web.auth import SESSION_COOKIE, read_admin_session, set_session_cookie
 from web.rendering import templates
 from web.routes import (
     account, admin, api_calendar_external, api_catalog, api_v1, auth_api, authentication, calendar,
-    calendar_activity, news, news_admin, public, staff_accounts_api, staff_api, staff_auth_api,
-    staff_media_api, staff_news_api, staff_tierlist_catalog_api, staff_tierlists_api,
+    calendar_activity, news, news_admin, public, staff_accounts_api, staff_api, staff_assistance_api,
+    staff_audit_api, staff_auth_api,
+    staff_calendar_api, staff_games_api, staff_media_api, staff_news_api, staff_players_api, staff_taxonomy_api,
+    staff_tierlist_catalog_api, staff_tierlists_api, staff_wishes_api,
     tierlist_catalog_admin, tierlists, wishes,
 )
 
@@ -48,6 +50,13 @@ def create_app():
     app.include_router(staff_api.router)
     app.include_router(staff_auth_api.router)
     app.include_router(staff_accounts_api.router)
+    app.include_router(staff_audit_api.router)
+    app.include_router(staff_calendar_api.router)
+    app.include_router(staff_players_api.router)
+    app.include_router(staff_taxonomy_api.router)
+    app.include_router(staff_assistance_api.router)
+    app.include_router(staff_wishes_api.router)
+    app.include_router(staff_games_api.router)
     app.include_router(staff_news_api.router)
     app.include_router(staff_media_api.router)
     app.include_router(staff_tierlist_catalog_api.router)
