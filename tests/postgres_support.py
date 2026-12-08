@@ -37,7 +37,7 @@ class PostgresTestCase(unittest.IsolatedAsyncioTestCase):
             TRUNCATE users, tag, games, positions, affiliations, admins, chats,
             youtube_publications, youtube_api_usage, admin_audit_log, wish_events,
             news_posts, calendar_event, calendar_activity_cycle, calendar_activity,
-            auth_login_attempts, staff_accounts, staff_login_attempts
+            auth_login_attempts, staff_accounts, staff_login_attempts, staff_audit_log
             RESTART IDENTITY CASCADE
             '''
         ).close()

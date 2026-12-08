@@ -7,6 +7,7 @@ from database.news import (
 from services.hoyoverse_news import sync_hoyoverse_news
 from web.auth import csrf_protect, require_admin
 from web.media import get_media_store
+from web.news_cover import apply_news_cover, delete_news_cover
 from web.rendering import templates
 
 router = APIRouter(prefix='/admin/news')
@@ -40,27 +41,6 @@ def _form_context(session, post=None, error=None):
 
 def _tags(value):
     return value.split(',')
-
-
-def _local_file_id(image):
-    if image and image.startswith('/media/news/'):
-        return f'local:{image.removeprefix("/media/news/")}'
-    return None
-
-
-def _delete_cover(image):
-    file_id = _local_file_id(image)
-    if file_id:
-        get_media_store().delete_local(file_id)
-
-
-async def _apply_cover(post, photo, remove_cover=False):
-    if photo and photo.filename:
-        saved = await get_media_store().save_upload(photo)
-        return f'/media/news/{saved.removeprefix("local:")}', saved
-    if remove_cover:
-        return '', None
-    return post.get('cover_image'), None
 
 
 @router.get('', name='admin_news')
@@ -115,7 +95,7 @@ async def news_create(
     }
     saved_photo = None
     try:
-        post['cover_image'], saved_photo = await _apply_cover(post, photo, remove_cover)
+        post['cover_image'], saved_photo = await apply_news_cover(post, photo, remove_cover)
         create_news(
             session['tg_id'], title, summary, content, is_published,
             post['cover_image'], cover_alt, post['tags'],
@@ -168,7 +148,7 @@ async def news_update(
     }
     saved_photo = None
     try:
-        post['cover_image'], saved_photo = await _apply_cover(post, photo, remove_cover)
+        post['cover_image'], saved_photo = await apply_news_cover(post, photo, remove_cover)
         saved = update_news(
             session['tg_id'], news_id, title, summary, content, is_published,
             post['cover_image'], cover_alt, post['tags'],
@@ -183,7 +163,7 @@ async def news_update(
             status_code=400,
         )
     if current['cover_image'] != saved['cover_image']:
-        _delete_cover(current['cover_image'])
+        delete_news_cover(current['cover_image'])
     return RedirectResponse('/admin/news', status_code=303)
 
 
@@ -200,5 +180,5 @@ async def news_delete(
         pass
     else:
         if post:
-            _delete_cover(post['cover_image'])
+            delete_news_cover(post['cover_image'])
     return RedirectResponse('/admin/news', status_code=303)

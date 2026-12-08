@@ -92,6 +92,19 @@ CREATE TABLE IF NOT EXISTS staff_login_attempts (
     locked_until         TIMESTAMPTZ
 );
 
+CREATE TABLE IF NOT EXISTS staff_audit_log (
+    id                   BIGSERIAL PRIMARY KEY,
+    account_id           BIGINT REFERENCES staff_accounts(id) ON DELETE SET NULL,
+    action               TEXT NOT NULL,
+    entity_type          TEXT NOT NULL,
+    entity_id            TEXT,
+    details              JSONB NOT NULL DEFAULT '{}'::jsonb,
+    created_at           TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS staff_audit_log_created_at_idx
+    ON staff_audit_log (created_at DESC);
+
 CREATE TABLE IF NOT EXISTS user_titles (
     id         SERIAL PRIMARY KEY,
     user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -457,16 +470,22 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS lock_version INTEGER NOT NULL DEFAULT
 ALTER TABLE character ADD COLUMN IF NOT EXISTS lock_version INTEGER NOT NULL DEFAULT 1;
 ALTER TABLE character ADD COLUMN IF NOT EXISTS photo_position_x SMALLINT NOT NULL DEFAULT 50 CHECK (photo_position_x BETWEEN 0 AND 100);
 ALTER TABLE character ADD COLUMN IF NOT EXISTS photo_position_y SMALLINT NOT NULL DEFAULT 50 CHECK (photo_position_y BETWEEN 0 AND 100);
-ALTER TABLE users ADD COLUMN IF NOT EXISTS titles TEXT;
-
-INSERT INTO user_titles (user_id, name)
-SELECT u.id, trim(title)
-FROM users u
-CROSS JOIN LATERAL regexp_split_to_table(u.titles, E'\\n|,') AS title
-WHERE u.titles IS NOT NULL AND trim(title) <> ''
-ON CONFLICT DO NOTHING;
-
-ALTER TABLE users DROP COLUMN IF EXISTS titles;
+DO $$
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM pg_attribute
+        WHERE attrelid = 'users'::regclass AND attname = 'titles'
+            AND attnum > 0 AND NOT attisdropped
+    ) THEN
+        INSERT INTO user_titles (user_id, name)
+        SELECT u.id, trim(title)
+        FROM users u
+        CROSS JOIN LATERAL regexp_split_to_table(u.titles, E'\\n|,') AS title
+        WHERE u.titles IS NOT NULL AND trim(title) <> ''
+        ON CONFLICT DO NOTHING;
+        ALTER TABLE users DROP COLUMN titles;
+    END IF;
+END $$;
 ALTER TABLE users DROP COLUMN IF EXISTS flavor_role_id;
 DROP TABLE IF EXISTS flavor_roles;
 
@@ -746,6 +765,7 @@ CREATE INDEX IF NOT EXISTS idx_news_posts_public
     ON news_posts (is_published, published_at DESC, id DESC);
 
 ALTER TABLE news_posts ADD COLUMN IF NOT EXISTS cover_image TEXT;
+ALTER TABLE news_posts ADD COLUMN IF NOT EXISTS staff_account_id BIGINT REFERENCES staff_accounts(id) ON DELETE SET NULL;
 ALTER TABLE news_posts ADD COLUMN IF NOT EXISTS cover_alt TEXT;
 ALTER TABLE news_posts ADD COLUMN IF NOT EXISTS tags TEXT[] NOT NULL DEFAULT '{}';
 ALTER TABLE news_posts ADD COLUMN IF NOT EXISTS external_source TEXT;
