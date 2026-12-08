@@ -351,7 +351,7 @@ def save_tierlist_character(admin_tg_id, character_id, payload, version=None):
             UPDATE character_catalog
             SET game_code = %s, name = %s, image = %s, birth_month = %s, birth_day = %s,
                 data = %s::jsonb, lock_version = lock_version + 1,
-                updated_at = now(), updated_by = %s
+                updated_at = now(), updated_by = %s, staff_account_id = NULL
             WHERE id = %s
             ''',
             (
@@ -388,7 +388,7 @@ def save_tierlist_catalog(admin_tg_id, payload, expected_version):
                     birth_month = EXCLUDED.birth_month, birth_day = EXCLUDED.birth_day,
                     data = EXCLUDED.data, position = EXCLUDED.position, is_active = TRUE,
                     lock_version = character_catalog.lock_version + 1,
-                    updated_at = now(), updated_by = EXCLUDED.updated_by
+                    updated_at = now(), updated_by = EXCLUDED.updated_by, staff_account_id = NULL
                 ''',
                 (
                     character['id'], character['game'], character['name'], character['image'],
@@ -400,7 +400,8 @@ def save_tierlist_catalog(admin_tg_id, payload, expected_version):
         tx(
             '''
             UPDATE character_catalog SET is_active = FALSE,
-                lock_version = lock_version + 1, updated_at = now(), updated_by = %s
+                lock_version = lock_version + 1, updated_at = now(), updated_by = %s,
+                staff_account_id = NULL
             WHERE is_active AND kind = 'game' AND id <> ALL(%s)
             ''',
             (admin_tg_id, ids),
@@ -418,7 +419,7 @@ def delete_tierlist_character(admin_tg_id, character_id):
             '''
             UPDATE character_catalog
             SET is_active = FALSE, lock_version = lock_version + 1,
-                updated_at = now(), updated_by = %s
+                updated_at = now(), updated_by = %s, staff_account_id = NULL
             WHERE id = %s AND is_active
             RETURNING data
             ''',

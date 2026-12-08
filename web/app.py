@@ -13,7 +13,8 @@ from web.rendering import templates
 from web.routes import (
     account, admin, api_calendar_external, api_catalog, api_v1, auth_api, authentication, calendar,
     calendar_activity, news, news_admin, public, staff_accounts_api, staff_api, staff_auth_api,
-    staff_media_api, staff_news_api, tierlist_catalog_admin, tierlists, wishes,
+    staff_media_api, staff_news_api, staff_tierlist_catalog_api, staff_tierlists_api,
+    tierlist_catalog_admin, tierlists, wishes,
 )
 
 mimetypes.add_type('image/webp', '.webp')
@@ -49,6 +50,8 @@ def create_app():
     app.include_router(staff_accounts_api.router)
     app.include_router(staff_news_api.router)
     app.include_router(staff_media_api.router)
+    app.include_router(staff_tierlist_catalog_api.router)
+    app.include_router(staff_tierlists_api.router)
     app.include_router(authentication.router)
     app.include_router(admin.router)
     app.include_router(wishes.router)

@@ -796,6 +796,7 @@ BEGIN
 END $$;
 ALTER TABLE character_catalog ADD COLUMN IF NOT EXISTS name TEXT;
 ALTER TABLE character_catalog ADD COLUMN IF NOT EXISTS image TEXT;
+ALTER TABLE character_catalog ADD COLUMN IF NOT EXISTS staff_account_id BIGINT REFERENCES staff_accounts(id) ON DELETE SET NULL;
 ALTER TABLE character_catalog ADD COLUMN IF NOT EXISTS birth_month SMALLINT;
 ALTER TABLE character_catalog ADD COLUMN IF NOT EXISTS birth_day SMALLINT;
 ALTER TABLE character_catalog ADD COLUMN IF NOT EXISTS kind TEXT NOT NULL DEFAULT 'game';
