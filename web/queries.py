@@ -319,7 +319,8 @@ def get_public_user_characters(user_id):
     return db(
         '''
         SELECT c.id, c.name, c.description, c.photo_file_id, c.photo_position_x, c.photo_position_y, c.is_primary,
-            c.birth_date, cc.id AS catalog_id, cc.game_code, g.name AS game_name,
+            c.birth_date, u.id AS owner_id, u.tag AS owner_tag,
+            cc.id AS catalog_id, cc.game_code, g.name AS game_name,
             cc.birth_month, cc.birth_day, cc.image AS catalog_image,
             p.name AS position_name, (SELECT STRING_AGG(DISTINCT aff.name, ', ' ORDER BY aff.name)
              FROM affiliations aff
@@ -328,6 +329,7 @@ def get_public_user_characters(user_id):
                  WHERE ca.character_id = c.id AND ca.affiliation_id = aff.id
              )) AS affiliation_name
         FROM character c
+        JOIN users u ON u.id = c.owner_user_id
         LEFT JOIN positions p ON p.id = c.position_id
         LEFT JOIN character_catalog cc ON cc.id = c.catalog_id
         LEFT JOIN games g ON g.code = cc.game_code

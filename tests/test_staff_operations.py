@@ -133,6 +133,10 @@ class StaffOperationsIntegrationTests(PostgresTestCase):
         character = created.json()['character']
         self.assertTrue(character['photo'])
         self.assertEqual(character['positionId'], position_id)
+        player_with_card = self.client.get(f'/api/staff/players/{user["id"]}')
+        self.assertEqual(player_with_card.status_code, 200, player_with_card.text)
+        self.assertEqual(player_with_card.json()['characters'][0]['owner']['id'], user['id'])
+        self.assertEqual(player_with_card.json()['characters'][0]['owner']['tag'], user['tag'])
         changed = self.client.patch(f'/api/staff/characters/{character["id"]}', data={
             'name': 'Обновлённая роль', 'catalog_id': catalog_id, 'description': 'Новая история',
             'wiki_url': '', 'position_id': '', 'version': str(character['version']),
