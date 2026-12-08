@@ -204,7 +204,7 @@ def _tier_descriptions(descriptions):
 
 def update_tier_list(
     user_id, tier_list_id, title, game_codes, entries, version, tier_descriptions=None,
-    author_note=None,
+    author_note=None, staff_account_id=None,
 ):
     title = _title(title)
     author_note = _author_note(author_note)
@@ -238,7 +238,7 @@ def update_tier_list(
             'SELECT user_id, lock_version FROM tier_list WHERE id = %s FOR UPDATE',
             (tier_list_id,),
         ).one()
-        if not current or current['user_id'] != user_id:
+        if not current or (staff_account_id is None and current['user_id'] != user_id):
             raise ValueError('Тирлист не найден')
         if current['lock_version'] != version:
             raise TierListConflictError('Тирлист уже изменён в другой вкладке')
@@ -278,6 +278,9 @@ def update_tier_list(
                 ''',
                 (tier_list_id, tier, description),
             ).close()
+        if staff_account_id is not None:
+            from database.staff_content import _audit
+            _audit(tx, staff_account_id, 'update', 'tier_list', tier_list_id, {'title': title})
     return get_tier_list(tier_list_id, user_id)
 
 
