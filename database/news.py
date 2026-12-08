@@ -43,8 +43,9 @@ def _audit(tx, admin_tg_id, action, news_id, details):
 
 def _public_select():
     return '''
-        SELECT n.*, u.id AS author_id, u.tag AS author_tag
+        SELECT n.*, u.id AS author_id, COALESCE(u.tag, staff.display_name) AS author_tag
         FROM news_posts n LEFT JOIN users u ON u.tg_id = n.created_by
+        LEFT JOIN staff_accounts staff ON staff.id = n.staff_account_id
     '''
 
 

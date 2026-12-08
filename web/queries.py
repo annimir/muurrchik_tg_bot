@@ -69,12 +69,18 @@ def search_active_tags(prefix):
 
 def _media_filter(
     tag_ids=None, kinds=None, public_only=True, date_from=None, date_to=None,
-    single_tag_only=False, author_tg_id=None, usage_id=None, game_code=None,
+    single_tag_only=False, author_tg_id=None, usage_id=None, game_code=None, visibility=None,
 ):
     where = ['(tu.media_file_id IS NOT NULL OR tu.media_url IS NOT NULL)']
     params = []
     if public_only:
         where.extend(["tu.is_public = TRUE", "t.status = 'ACTIVE'"])
+    if visibility == 'public':
+        where.append('tu.is_public = TRUE')
+    elif visibility == 'hidden':
+        where.append('tu.is_public = FALSE')
+    elif visibility is not None:
+        raise ValueError('Неизвестный статус публикации')
     if usage_id is not None:
         where.append('tu.id = %s')
         params.append(usage_id)
@@ -121,11 +127,11 @@ def _media_filter(
 def list_media(
     tag_ids=None, kinds=None, sort=None, limit=24, offset=0,
     public_only=True, date_from=None, date_to=None, single_tag_only=False,
-    author_tg_id=None, usage_id=None, game_code=None,
+    author_tg_id=None, usage_id=None, game_code=None, visibility=None,
 ):
     where, params = _media_filter(
         tag_ids, kinds, public_only, date_from, date_to, single_tag_only,
-        author_tg_id, usage_id, game_code,
+        author_tg_id, usage_id, game_code, visibility,
     )
     sort_keys = [sort] if isinstance(sort, str) else list(sort or ['newest'])
     if not sort_keys:
@@ -182,11 +188,11 @@ def list_media(
 
 def count_media(
     tag_ids=None, kinds=None, public_only=True, date_from=None, date_to=None,
-    single_tag_only=False, game_code=None,
+    single_tag_only=False, game_code=None, visibility=None,
 ):
     where, params = _media_filter(
         tag_ids, kinds, public_only, date_from, date_to, single_tag_only,
-        game_code=game_code,
+        game_code=game_code, visibility=visibility,
     )
     query = f'''
         SELECT COUNT(*) AS cnt FROM (
