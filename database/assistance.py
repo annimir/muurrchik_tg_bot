@@ -473,7 +473,12 @@ def expire_help_requests():
     return db(f'{REQUEST_SELECT} WHERE hr.id = ANY(%s)', (request_ids,)).all()
 
 
-def _audit_assistance(tx, admin_tg_id, action, entity_type, entity_id):
+def _audit_assistance(tx, admin_tg_id, action, entity_type, entity_id, staff_account_id=None):
+    if staff_account_id is not None:
+        from database.staff_audit import record_staff_audit
+
+        record_staff_audit(tx, staff_account_id, action, entity_type, entity_id)
+        return
     tx(
         '''
         INSERT INTO admin_audit_log (admin_tg_id, action, entity_type, entity_id)
@@ -495,7 +500,7 @@ def list_admin_game_modes():
     ).all()
 
 
-def create_game_mode(admin_tg_id, game_code, name):
+def create_game_mode(admin_tg_id, game_code, name, staff_account_id=None):
     with db.transaction() as tx:
         if not tx('SELECT 1 FROM games WHERE code = %s', (game_code,)).one():
             raise ValueError('Игра не найдена')
@@ -508,11 +513,11 @@ def create_game_mode(admin_tg_id, game_code, name):
             'INSERT INTO game_modes (game_code, name) VALUES (%s, %s) RETURNING id',
             (game_code, name),
         ).one()
-        _audit_assistance(tx, admin_tg_id, 'create', 'game_mode', row['id'])
+        _audit_assistance(tx, admin_tg_id, 'create', 'game_mode', row['id'], staff_account_id)
         return row['id']
 
 
-def set_game_mode_active(admin_tg_id, mode_id, active):
+def set_game_mode_active(admin_tg_id, mode_id, active, staff_account_id=None):
     with db.transaction() as tx:
         row = tx(
             'UPDATE game_modes SET is_active = %s WHERE id = %s RETURNING id',
@@ -520,7 +525,7 @@ def set_game_mode_active(admin_tg_id, mode_id, active):
         ).one()
         if not row:
             raise ValueError('Режим не найден')
-        _audit_assistance(tx, admin_tg_id, 'update', 'game_mode', mode_id)
+        _audit_assistance(tx, admin_tg_id, 'update', 'game_mode', mode_id, staff_account_id)
 
 
 def list_admin_helpers():
@@ -540,7 +545,7 @@ def list_admin_helpers():
     ).all()
 
 
-def set_helper_admin_active(admin_tg_id, user_id, active):
+def set_helper_admin_active(admin_tg_id, user_id, active, staff_account_id=None):
     with db.transaction() as tx:
         row = tx(
             '''
@@ -551,7 +556,7 @@ def set_helper_admin_active(admin_tg_id, user_id, active):
         ).one()
         if not row:
             raise ValueError('Помогатор не найден')
-        _audit_assistance(tx, admin_tg_id, 'update', 'helper', user_id)
+        _audit_assistance(tx, admin_tg_id, 'update', 'helper', user_id, staff_account_id)
 
 
 def list_admin_help_requests(status='', game_code=''):
@@ -570,7 +575,7 @@ def list_admin_help_requests(status='', game_code=''):
     ).all()
 
 
-def admin_cancel_help_request(admin_tg_id, request_id):
+def admin_cancel_help_request(admin_tg_id, request_id, staff_account_id=None):
     with db.transaction() as tx:
         row = tx(
             '''
@@ -587,4 +592,4 @@ def admin_cancel_help_request(admin_tg_id, request_id):
             "UPDATE help_request_offers SET status = 'CLOSED', responded_at = now() WHERE request_id = %s AND status = 'PENDING'",
             (request_id,),
         ).close()
-        _audit_assistance(tx, admin_tg_id, 'cancel', 'help_request', request_id)
+        _audit_assistance(tx, admin_tg_id, 'cancel', 'help_request', request_id, staff_account_id)

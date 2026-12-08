@@ -279,8 +279,9 @@ def update_tier_list(
                 (tier_list_id, tier, description),
             ).close()
         if staff_account_id is not None:
-            from database.staff_content import _audit
-            _audit(tx, staff_account_id, 'update', 'tier_list', tier_list_id, {'title': title})
+            from database.staff_audit import record_staff_audit
+
+            record_staff_audit(tx, staff_account_id, 'update', 'tier_list', tier_list_id, {'title': title})
     return get_tier_list(tier_list_id, user_id)
 
 

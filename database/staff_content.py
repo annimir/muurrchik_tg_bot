@@ -1,20 +1,6 @@
-import json
-
 from database.news import _values
 from database.queries import db
-
-
-def _audit(tx, account_id, action, entity_type, entity_id, details=None):
-    tx(
-        '''
-        INSERT INTO staff_audit_log (account_id, action, entity_type, entity_id, details)
-        VALUES (%s, %s, %s, %s, %s::jsonb)
-        ''',
-        (
-            account_id, action, entity_type, str(entity_id),
-            json.dumps(details or {}, ensure_ascii=False),
-        ),
-    ).close()
+from database.staff_audit import record_staff_audit as _audit
 
 
 def create_staff_news(
