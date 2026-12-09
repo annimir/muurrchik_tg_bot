@@ -653,23 +653,6 @@ ALTER TABLE wish_banners ADD COLUMN IF NOT EXISTS source_data JSONB;
 CREATE UNIQUE INDEX IF NOT EXISTS wish_banner_source_unique
     ON wish_banners (event_id, source_provider, source_event_id);
 
-CREATE TABLE IF NOT EXISTS wish_items (
-    id          SERIAL PRIMARY KEY,
-    banner_id   INTEGER NOT NULL REFERENCES wish_banners(id) ON DELETE CASCADE,
-    catalog_id  TEXT REFERENCES character_catalog(id) ON DELETE SET NULL,
-    name        TEXT NOT NULL,
-    rarity      SMALLINT NOT NULL CHECK (rarity IN (3, 4, 5)),
-    item_type   TEXT NOT NULL CHECK (item_type IN ('character', 'weapon')),
-    featured    BOOLEAN NOT NULL DEFAULT FALSE,
-    image_url   TEXT,
-    display_name TEXT,
-    sort_order  INTEGER NOT NULL DEFAULT 0,
-    UNIQUE (banner_id, name)
-);
-
-ALTER TABLE wish_items ADD COLUMN IF NOT EXISTS catalog_id TEXT
-    REFERENCES character_catalog(id) ON DELETE SET NULL;
-
 CREATE TABLE IF NOT EXISTS wish_participants (
     event_id                INTEGER NOT NULL REFERENCES wish_events(id) ON DELETE CASCADE,
     user_id                 INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -867,6 +850,23 @@ ALTER TABLE character_catalog ADD CONSTRAINT character_catalog_birthday_check
 CREATE INDEX IF NOT EXISTS idx_character_catalog_birthday
     ON character_catalog (birth_month, birth_day) WHERE birth_month IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_character_catalog_name ON character_catalog (lower(name));
+
+CREATE TABLE IF NOT EXISTS wish_items (
+    id          SERIAL PRIMARY KEY,
+    banner_id   INTEGER NOT NULL REFERENCES wish_banners(id) ON DELETE CASCADE,
+    catalog_id  TEXT REFERENCES character_catalog(id) ON DELETE SET NULL,
+    name        TEXT NOT NULL,
+    rarity      SMALLINT NOT NULL CHECK (rarity IN (3, 4, 5)),
+    item_type   TEXT NOT NULL CHECK (item_type IN ('character', 'weapon')),
+    featured    BOOLEAN NOT NULL DEFAULT FALSE,
+    image_url   TEXT,
+    display_name TEXT,
+    sort_order  INTEGER NOT NULL DEFAULT 0,
+    UNIQUE (banner_id, name)
+);
+
+ALTER TABLE wish_items ADD COLUMN IF NOT EXISTS catalog_id TEXT
+    REFERENCES character_catalog(id) ON DELETE SET NULL;
 
 ALTER TABLE character ADD COLUMN IF NOT EXISTS catalog_id TEXT REFERENCES character_catalog(id) ON DELETE RESTRICT;
 CREATE INDEX IF NOT EXISTS idx_character_catalog_id ON character (catalog_id);
