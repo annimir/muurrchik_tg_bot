@@ -30,6 +30,7 @@ from handlers.birthdays.admin_dm import (
 from handlers.jobs.hoyoverse_news import check_hoyoverse_news
 from handlers.jobs.retention import send_retention_warnings, run_retention_cleanup
 from handlers.jobs.youtube import check_youtube_channel
+from handlers.jobs.wish_banners import synchronize_wish_banners
 
 from handlers.tags.subscriptions import my_subscriptions, subscribe, unsubscribe
 from handlers.tags.unsuball import unsuball_command, unsuball_confirm_callback
@@ -180,6 +181,12 @@ application.job_queue.run_daily(check_character_birthdays, time=time(hour=9, min
 application.job_queue.run_daily(send_retention_warnings, time=time(hour=10, minute=0, tzinfo=MOSCOW_TZ))
 application.job_queue.run_daily(run_retention_cleanup, time=time(hour=10, minute=30, tzinfo=MOSCOW_TZ))
 application.job_queue.run_repeating(refresh_tag_storage, interval=60, first=60)
+application.job_queue.run_repeating(
+    synchronize_wish_banners,
+    interval=3600,
+    first=300,
+    job_kwargs={'max_instances': 1, 'coalesce': True},
+)
 if config.hoyoverse_news_enabled:
     application.job_queue.run_repeating(
         check_hoyoverse_news,

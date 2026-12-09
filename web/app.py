@@ -11,7 +11,7 @@ from fastapi.staticfiles import StaticFiles
 from web.auth import SESSION_COOKIE, read_admin_session, set_session_cookie
 from web.rendering import templates
 from web.routes import (
-    account, admin, api_calendar_external, api_catalog, api_v1, auth_api, authentication, calendar,
+    account, account_wishes_api, admin, api_calendar_external, api_catalog, api_v1, auth_api, authentication, calendar,
     calendar_activity, news, news_admin, public, staff_accounts_api, staff_api, staff_assistance_api,
     staff_audit_api, staff_auth_api,
     staff_calendar_api, staff_games_api, staff_media_api, staff_news_api, staff_players_api, staff_taxonomy_api,
@@ -67,6 +67,7 @@ def create_app():
     app.include_router(tierlists.router)
     app.include_router(tierlist_catalog_admin.router)
     app.include_router(account.router)
+    app.include_router(account_wishes_api.router)
     app.include_router(news.router)
     app.include_router(news_admin.router)
     app.include_router(calendar.router)

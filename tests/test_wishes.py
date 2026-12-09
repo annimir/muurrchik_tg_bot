@@ -60,6 +60,9 @@ class WishDatabaseTests(PostgresTestCase):
         from database import wishes
 
         self.wishes = wishes
+        queries.db(
+            "INSERT INTO games (code, name) VALUES ('genshin', 'Genshin Impact'), ('hsr', 'Honkai: Star Rail'), ('zzz', 'Zenless Zone Zero')"
+        ).close()
         self.user = queries.ensure_user(100, 'player')
         self.event = wishes.get_or_create_current_wish_event()
         self.banner = wishes.list_wish_banners(self.event['id'], active_only=True)[0]
@@ -102,6 +105,26 @@ class WishDatabaseTests(PostgresTestCase):
         self.assertEqual(participant['used'], 300)
         self.assertEqual(participant['pity5'], 2)
         self.assertEqual(len(self.wishes.get_recent_drops(self.event['id'], self.user['id'])), 2)
+
+    def test_games_have_independent_balances_and_shared_activity_rewards(self):
+        from database.wish_rewards import record_wish_activity_for_tg
+
+        events = self.wishes.get_or_create_current_wish_events()
+        self.assertEqual({event['game_code'] for event in events}, {'genshin', 'hsr', 'zzz'})
+        self.assertTrue(all(event['pull_allowance'] == 300 for event in events))
+        reward = record_wish_activity_for_tg('daily_message', 100, 'message', 'independent-games')
+        self.assertGreater(reward['amount'], 0)
+        for event in events:
+            participant = self.wishes.get_participant(event['id'], self.user['id'])
+            self.assertEqual(participant['remaining'], 300 + reward['amount'])
+            self.assertEqual(participant['bonus_earned'], reward['amount'])
+        repeated = record_wish_activity_for_tg('daily_message', 100, 'message', 'independent-games')
+        self.assertIsNone(repeated)
+        for event in events:
+            self.assertEqual(
+                self.wishes.get_participant(event['id'], self.user['id'])['remaining'],
+                300 + reward['amount'],
+            )
 
     def test_default_catalog_is_localized(self):
         from pathlib import Path
@@ -170,6 +193,9 @@ class WishWebIntegrationTests(PostgresTestCase):
         from web.auth import SESSION_COOKIE, create_admin_session
 
         self.wishes = wishes
+        queries.db(
+            "INSERT INTO games (code, name) VALUES ('genshin', 'Genshin Impact'), ('hsr', 'Honkai: Star Rail'), ('zzz', 'Zenless Zone Zero')"
+        ).close()
         self.user = queries.ensure_user(100, 'player')
         queries.add_admin(100)
         token, self.csrf = create_admin_session(100)
@@ -269,6 +295,19 @@ class WishWebIntegrationTests(PostgresTestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.headers['content-type'], 'image/webp')
+
+    def test_account_wishes_api_supports_game_tabs_and_pull(self):
+        other = self.client.get('/api/auth/wishes?game=hsr')
+        self.assertEqual(other.status_code, 200, other.text)
+        self.assertEqual(other.json()['balance']['remaining'], 300)
+        self.assertEqual(other.json()['banners'], [])
+        response = self.client.post('/api/auth/wishes/pull', json={
+            'gameCode': 'genshin', 'bannerId': self.banner['id'], 'count': 1,
+        }, headers={'X-CSRF-Token': self.csrf})
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.json()['balance']['remaining'], 299)
+        self.assertEqual(len(response.json()['drops']), 1)
+        self.assertNotIn('tg_id', response.text)
 
     def test_wishes_require_account_session(self):
         from fastapi.testclient import TestClient

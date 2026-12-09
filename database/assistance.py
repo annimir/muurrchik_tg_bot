@@ -1,3 +1,5 @@
+import json
+
 from database.queries import db
 
 ACTIVE_REQUEST_STATUSES = ['OPEN', 'SCHEDULING', 'CONFIRMING', 'ASSIGNED']
@@ -473,18 +475,18 @@ def expire_help_requests():
     return db(f'{REQUEST_SELECT} WHERE hr.id = ANY(%s)', (request_ids,)).all()
 
 
-def _audit_assistance(tx, admin_tg_id, action, entity_type, entity_id, staff_account_id=None):
+def _audit_assistance(tx, admin_tg_id, action, entity_type, entity_id, staff_account_id=None, details=None):
     if staff_account_id is not None:
         from database.staff_audit import record_staff_audit
 
-        record_staff_audit(tx, staff_account_id, action, entity_type, entity_id)
+        record_staff_audit(tx, staff_account_id, action, entity_type, entity_id, details)
         return
     tx(
         '''
-        INSERT INTO admin_audit_log (admin_tg_id, action, entity_type, entity_id)
-        VALUES (%s, %s, %s, %s)
+        INSERT INTO admin_audit_log (admin_tg_id, action, entity_type, entity_id, details)
+        VALUES (%s, %s, %s, %s, %s::jsonb)
         ''',
-        (admin_tg_id, action, entity_type, str(entity_id)),
+        (admin_tg_id, action, entity_type, str(entity_id), json.dumps(details or {}, ensure_ascii=False)),
     ).close()
 
 
@@ -593,3 +595,66 @@ def admin_cancel_help_request(admin_tg_id, request_id, staff_account_id=None):
             (request_id,),
         ).close()
         _audit_assistance(tx, admin_tg_id, 'cancel', 'help_request', request_id, staff_account_id)
+
+
+def list_help_request_offers(request_id):
+    return db(
+        '''
+        SELECT hro.id, hro.helper_user_id, u.tag AS helper_tag, hro.status,
+            hro.created_at, hro.responded_at
+        FROM help_request_offers hro
+        JOIN users u ON u.id = hro.helper_user_id
+        WHERE hro.request_id = %s
+        ORDER BY hro.created_at DESC, hro.id DESC
+        ''',
+        (request_id,),
+    ).all()
+
+
+def admin_reassign_help_request(admin_tg_id, request_id, helper_user_id, staff_account_id=None):
+    with db.transaction() as tx:
+        request = tx(
+            'SELECT * FROM help_requests WHERE id = %s AND status = ANY(%s) FOR UPDATE',
+            (request_id, ACTIVE_REQUEST_STATUSES),
+        ).one()
+        if not request:
+            raise ValueError('Активная заявка не найдена')
+        eligible = tx(
+            '''
+            SELECT u.id FROM users u
+            JOIN helper_profiles hp ON hp.user_id = u.id
+            JOIN helper_modes hm ON hm.user_id = u.id
+            WHERE u.id = %s AND u.left_at IS NULL
+              AND hp.is_active = TRUE AND hp.is_paused = FALSE AND hp.dm_available = TRUE
+              AND hm.mode_id = %s AND hm.is_active = TRUE
+            ''',
+            (helper_user_id, request['mode_id']),
+        ).one()
+        if not eligible or helper_user_id == request['requester_user_id']:
+            raise ValueError('Помогатор недоступен для этого режима заявки')
+        tx(
+            "UPDATE help_request_offers SET status = 'CLOSED', responded_at = now() WHERE request_id = %s AND status = 'PENDING'",
+            (request_id,),
+        ).close()
+        tx(
+            '''
+            INSERT INTO help_request_offers (request_id, helper_user_id, status, responded_at)
+            VALUES (%s, %s, 'ACCEPTED', now())
+            ON CONFLICT (request_id, helper_user_id) DO UPDATE SET
+                status = 'ACCEPTED', responded_at = now()
+            ''',
+            (request_id, helper_user_id),
+        ).close()
+        tx(
+            '''
+            UPDATE help_requests SET assigned_helper_id = %s, status = 'ASSIGNED',
+                lock_version = lock_version + 1, updated_at = now()
+            WHERE id = %s
+            ''',
+            (helper_user_id, request_id),
+        ).close()
+        _audit_assistance(
+            tx, admin_tg_id, 'assign', 'help_request', request_id, staff_account_id,
+            {'from_helper_id': request['assigned_helper_id'], 'to_helper_id': helper_user_id},
+        )
+    return get_help_request(request_id)

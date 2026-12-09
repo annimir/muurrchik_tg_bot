@@ -1,8 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, Response
 
 from database.queries import db
-from database.staff_audit import list_staff_audit
-from database.staff_auth import list_staff_accounts
+from database.staff_audit import list_staff_audit, list_staff_audit_accounts
 from web.staff_auth import require_staff_permission
 
 router = APIRouter(prefix='/api/staff/audit')
@@ -12,9 +11,9 @@ PANEL_MANAGER = require_staff_permission('panel:manage')
 def _item(row):
     return {
         'id': row['id'], 'createdAt': row['created_at'].isoformat(),
-        'accountId': row['account_id'],
-        'accountName': row['display_name'] or 'Удалённый аккаунт',
-        'accountLogin': row['login'], 'action': row['action'],
+        'accountId': row['actor_id'],
+        'accountName': row['actor_display_name'] or 'Удалённый аккаунт',
+        'accountLogin': row['actor_login'], 'action': row['action'],
         'entityType': row['entity_type'], 'entityId': row['entity_id'],
         'details': row['details'],
     }
@@ -37,9 +36,6 @@ def staff_audit(
         'pages': max(1, (total + page_size - 1) // page_size), 'pageSize': page_size,
         'filters': {
             'actions': actions, 'entityTypes': entity_types,
-            'accounts': [
-                {'id': row['id'], 'name': row['display_name'], 'login': row['login']}
-                for row in list_staff_accounts()
-            ],
+            'accounts': list_staff_audit_accounts(),
         },
     }

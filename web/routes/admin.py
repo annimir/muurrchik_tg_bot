@@ -31,7 +31,7 @@ from web.auth import (
 )
 from web.charts import build_daily_bars, build_line_chart, build_pie_chart
 from web.queries import (
-    ConcurrentEditError,
+    ConcurrentEditError, GameDeleteConflictError,
     add_admin_character_affiliation, add_admin_tag_alias, add_admin_user_title,
     assign_character, create_admin_affiliation, create_admin_game, create_admin_position,
     create_character, delete_admin_affiliation, delete_admin_game, delete_admin_position,
@@ -871,16 +871,24 @@ async def delete_game_action(
     session=Depends(require_admin),
     _=Depends(csrf_protect),
 ):
+    error = None
+    status_code = 404
     try:
         delete_admin_game(session['tg_id'], code)
+    except GameDeleteConflictError as exc:
+        status_code = 409
+        error = str(exc)
     except ValueError as exc:
+        status_code = 404
+        error = str(exc)
+    if error is not None:
         return templates.TemplateResponse(
             request=request, name='admin/games.html',
             context={
                 'games': list_admin_games(), 'csrf_token': session['csrf'],
-                'active_page': 'admin_games', 'error': str(exc),
+                'active_page': 'admin_games', 'error': error,
             },
-            status_code=404,
+            status_code=status_code,
         )
     return RedirectResponse('/admin/games', status_code=303)
 

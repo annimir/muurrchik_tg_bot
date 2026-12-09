@@ -10,6 +10,7 @@ from database.password_auth import (
     normalize_login, password_hasher, validate_login, validate_password,
 )
 from database.queries import db
+from database.staff_audit import record_staff_audit
 
 STAFF_ROLES = ('OWNER', 'ADMIN', 'CONTENT')
 ROLE_PERMISSIONS = {
@@ -57,7 +58,7 @@ def list_staff_accounts():
     return db('SELECT * FROM staff_accounts ORDER BY created_at, id').all()
 
 
-def create_staff_account(login, display_name, role, password):
+def create_staff_account(login, display_name, role, password, actor_id=None):
     login = validate_login(login)
     display_name = _validate_display_name(display_name)
     _validate_role(role)
@@ -65,14 +66,20 @@ def create_staff_account(login, display_name, role, password):
     if get_staff_account_by_login(login):
         raise ValueError('Этот логин уже занят')
     try:
-        return db(
-            '''
-            INSERT INTO staff_accounts (login, login_normalized, display_name, role, password_hash)
-            VALUES (%s, %s, %s, %s, %s)
-            RETURNING *
-            ''',
-            (login, normalize_login(login), display_name, role, password_hasher.hash(password)),
-        ).one()
+        with db.transaction() as execute:
+            account = execute(
+                '''
+                INSERT INTO staff_accounts (login, login_normalized, display_name, role, password_hash)
+                VALUES (%s, %s, %s, %s, %s)
+                RETURNING *
+                ''',
+                (login, normalize_login(login), display_name, role, password_hasher.hash(password)),
+            ).one()
+            if actor_id is not None:
+                record_staff_audit(execute, actor_id, 'create', 'staff_account', account['id'], {
+                    'login': login, 'display_name': display_name, 'role': role, 'is_active': True,
+                })
+            return account
     except UniqueViolation:
         raise ValueError('Этот логин уже занят') from None
 
@@ -120,6 +127,16 @@ def update_staff_account(actor_id, account_id, login, display_name, role, is_act
             ).one()
             if password or role != current['role'] or is_active != current['is_active']:
                 execute('UPDATE staff_sessions SET revoked_at = now() WHERE account_id = %s', (account_id,)).close()
+            record_staff_audit(execute, actor_id, 'update', 'staff_account', account_id, {
+                'from': {
+                    'login': current['login'], 'display_name': current['display_name'],
+                    'role': current['role'], 'is_active': current['is_active'],
+                },
+                'to': {
+                    'login': login, 'display_name': display_name, 'role': role, 'is_active': is_active,
+                },
+                'password_changed': bool(password),
+            })
             return updated
     except UniqueViolation:
         raise ValueError('Этот логин уже занят') from None
@@ -142,6 +159,10 @@ def delete_staff_account(actor_id, account_id):
             ).one()
             if not other_owner:
                 raise ValueError('Нельзя удалить последнего главного администратора')
+        record_staff_audit(execute, actor_id, 'delete', 'staff_account', account_id, {
+            'login': current['login'], 'display_name': current['display_name'],
+            'role': current['role'], 'is_active': current['is_active'],
+        })
         execute('DELETE FROM staff_accounts WHERE id = %s', (account_id,)).close()
 
 

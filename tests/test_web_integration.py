@@ -862,6 +862,15 @@ class WebIntegrationTests(PostgresTestCase):
         self.assertEqual(queries.get_user_games(user['id']), {'custom_game'})
         response = self.client.post('/admin/games/custom_game/delete', data={
             'csrf_token': csrf,
+        })
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(queries.get_user_games(user['id']), {'custom_game'})
+        response = self.client.post(f'/admin/players/{user["id"]}/edit', data={
+            'bio': '', 'birthday': '', 'games': [], 'version': 2, 'csrf_token': csrf,
+        }, follow_redirects=False)
+        self.assertEqual(response.status_code, 303)
+        response = self.client.post('/admin/games/custom_game/delete', data={
+            'csrf_token': csrf,
         }, follow_redirects=False)
         self.assertEqual(response.status_code, 303)
         self.assertEqual(queries.get_user_games(user['id']), set())

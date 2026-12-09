@@ -9,6 +9,10 @@ from services.wish_catalog import get_item_localization
 
 MOSCOW_TZ = ZoneInfo('Europe/Moscow')
 DEFAULT_ALLOWANCE = 300
+WISH_GAME_CODES = ('genshin', 'hsr', 'zzz')
+WISH_GAME_NAMES = {
+    'genshin': 'Genshin Impact', 'hsr': 'Honkai: Star Rail', 'zzz': 'Zenless Zone Zero',
+}
 
 FEATURED_FOUR_STARS = ('Valeriy', 'Charlotte', 'Rosaria')
 STANDARD_FIVE_STARS = (
@@ -90,36 +94,43 @@ def _copy_content(tx, source_event_id, target_event_id):
     for banner in banners:
         copied = tx(
             '''
-            INSERT INTO wish_banners (event_id, name, is_active, sort_order)
-            VALUES (%s, %s, %s, %s) RETURNING id
+            INSERT INTO wish_banners (
+                event_id, name, is_active, sort_order, mode,
+                source_provider, source_event_id, starts_at, ends_at, source_data
+            )
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id
             ''',
-            (target_event_id, banner['name'], banner['is_active'], banner['sort_order']),
+            (
+                target_event_id, banner['name'], banner['is_active'], banner['sort_order'],
+                banner['mode'], banner['source_provider'], banner['source_event_id'],
+                banner['starts_at'], banner['ends_at'], banner['source_data'],
+            ),
         ).one()
         tx(
             '''
             INSERT INTO wish_items (
-                banner_id, name, rarity, item_type, featured, image_url, display_name, sort_order
+                banner_id, catalog_id, name, rarity, item_type, featured, image_url, display_name, sort_order
             )
-            SELECT %s, name, rarity, item_type, featured, image_url, display_name, sort_order
+            SELECT %s, catalog_id, name, rarity, item_type, featured, image_url, display_name, sort_order
             FROM wish_items WHERE banner_id = %s
             ''',
             (copied['id'], banner['id']),
         ).close()
 
 
-def _create_event(tx, period, allowance, admin_tg_id, source=None, staff_account_id=None):
+def _create_event(tx, period, allowance, admin_tg_id, source=None, staff_account_id=None, game_code='genshin'):
     if source:
         tx("UPDATE wish_events SET status = 'ARCHIVED' WHERE id = %s", (source['id'],)).close()
     row = tx(
         '''
-        INSERT INTO wish_events (period, pull_allowance, reset_from_id, created_by, staff_account_id)
-        VALUES (%s, %s, %s, %s, %s) RETURNING *
+        INSERT INTO wish_events (period, game_code, pull_allowance, reset_from_id, created_by, staff_account_id)
+        VALUES (%s, %s, %s, %s, %s, %s) RETURNING *
         ''',
-        (period, allowance, source['id'] if source else None, admin_tg_id, staff_account_id),
+        (period, game_code, allowance, source['id'] if source else None, admin_tg_id, staff_account_id),
     ).one()
     if source:
         _copy_content(tx, source['id'], row['id'])
-    else:
+    elif game_code == 'genshin':
         _add_default_banner(tx, row['id'], 'Myriad Patterns Unfold', 'Mitya')
         _add_default_banner(tx, row['id'], 'Chanson of Many Waters', 'Furina')
     if staff_account_id is not None:
@@ -129,17 +140,33 @@ def _create_event(tx, period, allowance, admin_tg_id, source=None, staff_account
     return row
 
 
-def get_or_create_current_wish_event():
+def get_or_create_current_wish_event(game_code='genshin'):
+    if game_code not in WISH_GAME_CODES:
+        raise ValueError('Эта игра не поддерживает молитвы')
     period = datetime.now(MOSCOW_TZ).strftime('%Y-%m')
     with db.transaction() as tx:
         tx('SELECT pg_advisory_xact_lock(761203)').close()
-        active = tx("SELECT * FROM wish_events WHERE status = 'ACTIVE'").one()
+        tx(
+            'INSERT INTO games (code, name) VALUES (%s, %s) ON CONFLICT (code) DO NOTHING',
+            (game_code, WISH_GAME_NAMES[game_code]),
+        ).close()
+        active = tx(
+            "SELECT * FROM wish_events WHERE status = 'ACTIVE' AND game_code = %s", (game_code,),
+        ).one()
         if active and active['period'] == period:
             return active
-        source = active or tx('SELECT * FROM wish_events ORDER BY created_at DESC LIMIT 1').one()
+        source = active or tx(
+            'SELECT * FROM wish_events WHERE game_code = %s ORDER BY created_at DESC LIMIT 1',
+            (game_code,),
+        ).one()
         return _create_event(
-            tx, period, source['pull_allowance'] if source else DEFAULT_ALLOWANCE, None, source,
+            tx, period, source['pull_allowance'] if source else DEFAULT_ALLOWANCE,
+            None, source, game_code=game_code,
         )
+
+
+def get_or_create_current_wish_events():
+    return [get_or_create_current_wish_event(game_code) for game_code in WISH_GAME_CODES]
 
 
 def get_wish_event(event_id):
@@ -369,6 +396,7 @@ def restart_wish_event(admin_tg_id, event_id, staff_account_id=None):
             raise ValueError('Активный ивент не найден')
         return _create_event(
             tx, source['period'], source['pull_allowance'], admin_tg_id, source, staff_account_id,
+            game_code=source['game_code'],
         )
 
 

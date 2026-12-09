@@ -5,11 +5,12 @@ from database.staff_audit import record_staff_audit
 from database.wish_rewards import list_wish_reward_grants, list_wish_reward_rules, update_wish_reward_rule
 from database.wishes import (
     add_wish_item, calculate_wish_winners, create_wish_banner, delete_wish_item,
-    get_or_create_current_wish_event, get_wish_participant_stats, list_wish_banners,
+    WISH_GAME_CODES, get_or_create_current_wish_event, get_wish_participant_stats, list_wish_banners,
     list_wish_events, list_wish_items, list_wish_winners, restart_wish_event,
     set_wish_allowance, set_wish_banner_active,
 )
 from services.validation import MAX_NAME_LENGTH
+from services.wish_banner_sync import sync_wish_banners
 from web.staff_auth import require_staff_permission, staff_csrf_protect
 
 router = APIRouter(prefix='/api/staff/wishes')
@@ -19,7 +20,7 @@ PANEL_MANAGER = require_staff_permission('panel:manage')
 def _event(row):
     return {
         'id': row['id'], 'period': row['period'], 'pullAllowance': row['pull_allowance'],
-        'status': row['status'], 'createdAt': row['created_at'].isoformat(),
+        'gameCode': row['game_code'], 'status': row['status'], 'createdAt': row['created_at'].isoformat(),
     }
 
 
@@ -75,13 +76,23 @@ def _error(exc):
     return HTTPException(status_code=404 if 'не найден' in str(exc) else 400, detail=str(exc))
 
 
-def _overview(banner_id=None):
-    event = get_or_create_current_wish_event()
+def _game_code(payload):
+    game_code = str(payload.get('gameCode') or 'genshin')
+    if game_code not in WISH_GAME_CODES:
+        raise HTTPException(status_code=400, detail='Эта игра не поддерживает молитвы')
+    return game_code
+
+
+def _overview(banner_id=None, game_code='genshin'):
+    from web.queries import list_games
+
+    event = get_or_create_current_wish_event(game_code)
     banners = list_wish_banners(event['id'])
-    selected = next((row for row in banners if row['id'] == banner_id), banners[0])
+    selected = next((row for row in banners if row['id'] == banner_id), banners[0] if banners else None)
     return {
-        'event': _event(event), 'banners': [_banner(row) for row in banners],
-        'selectedBannerId': selected['id'], 'items': [_item(row) for row in list_wish_items(selected['id'])],
+        'event': _event(event), 'banners': [_banner(row) for row in banners], 'games': list_games(),
+        'selectedBannerId': selected['id'] if selected else None,
+        'items': [_item(row) for row in list_wish_items(selected['id'])] if selected else [],
         'stats': [_stat(row) for row in get_wish_participant_stats(event['id'])],
         'winners': [_winner(row) for row in list_wish_winners(event['id'])],
         'events': [_event(row) for row in list_wish_events()],
@@ -91,16 +102,34 @@ def _overview(banner_id=None):
 
 
 @router.get('')
-def staff_wishes(response: Response, banner: int | None = None, _=Depends(PANEL_MANAGER)):
+def staff_wishes(response: Response, banner: int | None = None, game: str = 'genshin', _=Depends(PANEL_MANAGER)):
+    if game not in WISH_GAME_CODES:
+        raise HTTPException(status_code=400, detail='Эта игра не поддерживает молитвы')
     response.headers['Cache-Control'] = 'no-store'
-    return _overview(banner)
+    return _overview(banner, game)
+
+
+@router.post('/sync')
+async def staff_wish_sync(request: Request, session=Depends(PANEL_MANAGER)):
+    await staff_csrf_protect(request)
+    payload = await request.json()
+    game = str(payload.get('gameCode') or '')
+    if game and game not in WISH_GAME_CODES:
+        raise HTTPException(status_code=400, detail='Эта игра не поддерживает молитвы')
+    results = sync_wish_banners(game_codes=(game,) if game else WISH_GAME_CODES)
+    with db.transaction() as tx:
+        for game_code, stats in results.items():
+            if 'error' not in stats:
+                record_staff_audit(tx, session['account_id'], 'sync', 'wish_event', game_code, stats)
+    return results
 
 
 @router.patch('/event/allowance')
 async def staff_wish_allowance(request: Request, session=Depends(PANEL_MANAGER)):
     await staff_csrf_protect(request)
-    event = get_or_create_current_wish_event()
-    allowance = int((await request.json()).get('allowance', 0))
+    payload = await request.json()
+    event = get_or_create_current_wish_event(_game_code(payload))
+    allowance = int(payload.get('allowance', 0))
     try:
         if allowance < 10 or allowance % 10:
             raise ValueError('Лимит должен быть положительным и кратным 10')
@@ -109,13 +138,13 @@ async def staff_wish_allowance(request: Request, session=Depends(PANEL_MANAGER))
         )
     except ValueError as exc:
         raise _error(exc) from None
-    return _overview()
+    return _overview(game_code=event['game_code'])
 
 
 @router.post('/event/restart')
 async def staff_wish_restart(request: Request, session=Depends(PANEL_MANAGER)):
     await staff_csrf_protect(request)
-    event = get_or_create_current_wish_event()
+    event = get_or_create_current_wish_event(_game_code(await request.json()))
     try:
         restarted = restart_wish_event(
             None, event['id'], staff_account_id=session['account_id'],
@@ -128,7 +157,7 @@ async def staff_wish_restart(request: Request, session=Depends(PANEL_MANAGER)):
 @router.post('/event/winners')
 async def staff_wish_winners(request: Request, session=Depends(PANEL_MANAGER)):
     await staff_csrf_protect(request)
-    event = get_or_create_current_wish_event()
+    event = get_or_create_current_wish_event(_game_code(await request.json()))
     winners = calculate_wish_winners(event['id'])
     if not winners:
         raise HTTPException(status_code=400, detail='Нет участников, использовавших все молитвы')
@@ -164,8 +193,9 @@ async def staff_wish_reward(code: str, request: Request, session=Depends(PANEL_M
 @router.post('/banners', status_code=201)
 async def staff_wish_banner_create(request: Request, session=Depends(PANEL_MANAGER)):
     await staff_csrf_protect(request)
-    event = get_or_create_current_wish_event()
-    name = str((await request.json()).get('name', '')).strip()
+    payload = await request.json()
+    event = get_or_create_current_wish_event(_game_code(payload))
+    name = str(payload.get('name', '')).strip()
     try:
         if not 1 <= len(name) <= MAX_NAME_LENGTH:
             raise ValueError(f'Название должно содержать от 1 до {MAX_NAME_LENGTH} символов')
