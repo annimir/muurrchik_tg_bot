@@ -26,13 +26,14 @@ def staff_accounts_list(response: Response):
 
 
 @router.post('', status_code=201)
-async def staff_account_create(request: Request):
+async def staff_account_create(request: Request, session=Depends(require_staff_permission('accounts:manage'))):
     await staff_csrf_protect(request)
     payload = await request.json()
     try:
         account = create_staff_account(
             str(payload.get('login', '')), str(payload.get('display_name', '')),
             str(payload.get('role', '')), str(payload.get('password', '')),
+            actor_id=session['account_id'],
         )
     except ValueError as exc:
         raise _error(exc) from None

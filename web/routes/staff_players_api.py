@@ -5,15 +5,15 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Resp
 
 from config.config import config
 from database.queries import get_all_positions, get_user_titles
-from services.character_catalog import list_catalog_options
+from services.character_catalog import get_catalog_character, list_catalog_options
 from services.validation import MAX_NAME_LENGTH, MAX_TEXT_LENGTH
 from web.media import get_media_store
 from web.queries import (
-    ConcurrentEditError, add_admin_user_title, assign_character, create_admin_position,
+    ConcurrentEditError, add_admin_user_title, assign_character, count_characters, create_admin_position,
     create_character, delete_admin_position, delete_admin_user_title, delete_character,
     get_admin_character, get_admin_player, get_public_user_characters, list_admin_players,
     list_admin_users, list_characters, list_games, update_admin_player, update_admin_position,
-    update_character,
+    update_character_with_assignment,
 )
 from web.staff_auth import require_staff_permission, staff_csrf_protect
 
@@ -69,11 +69,19 @@ def _character_detail(row):
     }
 
 
-def _catalog_options():
-    return [{
+def _catalog_option(row):
+    return {
         'id': row['id'], 'name': row['name'], 'gameCode': row['game_code'],
         'gameName': row['game_name'], 'image': _absolute_media(row['image']),
-    } for row in list_catalog_options()]
+    }
+
+
+def _catalog_options(search=''):
+    return [_catalog_option(row) for row in list_catalog_options(search=search, limit=30)]
+
+
+def _character_options():
+    return {'owners': list_admin_users(), 'catalog': _catalog_options(), 'positions': get_all_positions()}
 
 
 def _birthday(value):
@@ -183,12 +191,39 @@ async def staff_player_title_delete(
 
 
 @router.get('/characters')
-def staff_characters(response: Response, _=Depends(PANEL_MANAGER)):
+def staff_characters(response: Response, q: str = '', page: int = 1, page_size: int = 25, _=Depends(PANEL_MANAGER)):
+    if page < 1 or page_size not in {10, 25, 50, 100}:
+        raise HTTPException(status_code=400, detail='Некорректные параметры страницы')
+    total = count_characters(q)
+    pages = max(1, (total + page_size - 1) // page_size)
+    if page > pages:
+        raise HTTPException(status_code=404, detail='Страница не найдена')
     response.headers['Cache-Control'] = 'no-store'
     return {
-        'characters': [_character_summary(row) for row in list_characters(limit=10000)],
-        'owners': list_admin_users(), 'catalog': _catalog_options(), 'positions': get_all_positions(),
+        'characters': [
+            _character_summary(row)
+            for row in list_characters(limit=page_size, offset=(page - 1) * page_size, search=q)
+        ],
+        'total': total, 'page': page, 'pages': pages, 'pageSize': page_size,
     }
+
+
+@router.get('/characters/options')
+def staff_character_options(_=Depends(PANEL_MANAGER)):
+    return _character_options()
+
+
+@router.get('/characters/catalog-options')
+def staff_character_catalog_options(q: str = '', _=Depends(PANEL_MANAGER)):
+    return {'options': _catalog_options(q)}
+
+
+@router.get('/characters/catalog-options/{character_id}')
+def staff_character_catalog_option(character_id: str, _=Depends(PANEL_MANAGER)):
+    row = get_catalog_character(character_id)
+    if not row:
+        raise HTTPException(status_code=404, detail='Канонический персонаж не найден')
+    return _catalog_option(row)
 
 
 @router.get('/characters/{character_id}')
@@ -198,7 +233,8 @@ def staff_character_detail(character_id: int, _=Depends(PANEL_MANAGER)):
         raise HTTPException(status_code=404, detail='Персонаж не найден')
     return {
         'character': _character_detail(row), 'owners': list_admin_users(),
-        'catalog': _catalog_options(), 'positions': get_all_positions(),
+        'catalog': [_catalog_option(get_catalog_character(row['catalog_id']))] if row['catalog_id'] else [],
+        'positions': get_all_positions(),
     }
 
 
@@ -238,6 +274,7 @@ async def staff_character_update(
     description: str = Form(''), wiki_url: str = Form(''), position_id: str = Form(''),
     version: int = Form(...), photo_position_x: int = Form(50), photo_position_y: int = Form(50),
     remove_photo: bool = Form(False), photo: UploadFile | None = File(None),
+    owner_user_id: int | None = Form(None), is_primary: bool | None = Form(None),
     session=Depends(PANEL_MANAGER),
 ):
     await staff_csrf_protect(request)
@@ -258,8 +295,11 @@ async def staff_character_update(
         elif photo and photo.filename:
             saved_photo = await get_media_store().save_upload(photo)
             new_photo = saved_photo
-        update_character(
-            None, character_id, name, current['birth_date'], description or None,
+        update_character_with_assignment(
+            None, character_id, name,
+            current['owner_user_id'] if owner_user_id is None else owner_user_id,
+            current['is_primary'] if is_primary is None else is_primary,
+            current['birth_date'], description or None,
             wiki_url or None, _optional_position(position_id), version, new_photo,
             photo_position_x, photo_position_y, catalog_id,
             staff_account_id=session['account_id'],

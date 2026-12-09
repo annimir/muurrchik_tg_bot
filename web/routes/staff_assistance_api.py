@@ -1,8 +1,9 @@
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 
 from database.assistance import (
-    admin_cancel_help_request, create_game_mode, list_admin_game_modes,
-    list_admin_helpers, list_admin_help_requests, set_game_mode_active, set_helper_admin_active,
+    admin_cancel_help_request, admin_reassign_help_request, create_game_mode, list_admin_game_modes,
+    list_admin_helpers, list_admin_help_requests, list_help_request_offers,
+    set_game_mode_active, set_helper_admin_active,
 )
 from services.validation import MAX_NAME_LENGTH
 from web.queries import list_games
@@ -96,6 +97,46 @@ async def staff_helper_active(user_id: int, request: Request, session=Depends(PA
     except ValueError as exc:
         raise _error(exc) from None
     return {'id': user_id, 'isActive': active}
+
+
+@router.get('/requests/{request_id}')
+def staff_help_request_detail(request_id: int, response: Response, _=Depends(PANEL_MANAGER)):
+    from database.assistance import get_help_request
+
+    row = get_help_request(request_id)
+    if not row:
+        raise HTTPException(status_code=404, detail='Заявка не найдена')
+    response.headers['Cache-Control'] = 'no-store'
+    return {
+        'request': {
+            **_request(row),
+            'updatedAt': row['updated_at'].isoformat(),
+            'expiresAt': row['expires_at'].isoformat() if row['expires_at'] else None,
+        },
+        'offers': [
+            {
+                'id': offer['id'], 'helperId': offer['helper_user_id'],
+                'helperTag': offer['helper_tag'], 'status': offer['status'],
+                'createdAt': offer['created_at'].isoformat(),
+                'respondedAt': offer['responded_at'].isoformat() if offer['responded_at'] else None,
+            }
+            for offer in list_help_request_offers(request_id)
+        ],
+    }
+
+
+@router.post('/requests/{request_id}/helper')
+async def staff_help_request_reassign(request_id: int, request: Request, session=Depends(PANEL_MANAGER)):
+    await staff_csrf_protect(request)
+    payload = await request.json()
+    try:
+        row = admin_reassign_help_request(
+            None, request_id, int(payload.get('helperUserId')),
+            staff_account_id=session['account_id'],
+        )
+    except ValueError as exc:
+        raise _error(exc) from None
+    return {'id': row['id'], 'helperId': row['assigned_helper_id'], 'status': row['status']}
 
 
 @router.post('/requests/{request_id}/cancel')

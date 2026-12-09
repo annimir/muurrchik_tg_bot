@@ -4,12 +4,19 @@ import json
 from database.queries import db
 
 
-def list_catalog_options(game_code=''):
+def list_catalog_options(game_code='', search='', limit=None):
     where = 'cc.is_active'
     params = []
     if game_code:
         where += ' AND cc.game_code = %s'
         params.append(game_code)
+    if search.strip():
+        where += " AND (cc.name ILIKE %s OR COALESCE(cc.data->>'name', '') ILIKE %s)"
+        params.extend([f'%{search.strip()}%'] * 2)
+    limit_sql = ''
+    if limit is not None:
+        limit_sql = 'LIMIT %s'
+        params.append(limit)
     return db(
         f'''
         SELECT cc.id, cc.name, cc.game_code, g.name AS game_name, cc.image,
@@ -18,6 +25,7 @@ def list_catalog_options(game_code=''):
         LEFT JOIN games g ON g.code = cc.game_code
         WHERE {where}
         ORDER BY g.name NULLS LAST, lower(cc.name), cc.id
+        {limit_sql}
         ''',
         tuple(params),
     ).all()

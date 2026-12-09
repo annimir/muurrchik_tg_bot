@@ -2,10 +2,11 @@ from datetime import date
 
 from fastapi import APIRouter, Depends, HTTPException, Response
 
+from database.staff_audit import get_recent_staff_audit
 from web.staff_auth import require_staff_permission
 from web.dashboard import TAG_USAGE_PERIODS, resolve_tag_usage_period
 from web.queries import (
-    get_admin_overview, get_daily_analytics, get_public_stats, get_recent_audit,
+    get_admin_overview, get_daily_analytics, get_public_stats,
     get_tag_popularity_for_day, get_tag_subscription_popularity, get_tag_usage_series,
 )
 
@@ -78,8 +79,9 @@ def staff_dashboard(
                 'id': row['id'], 'createdAt': row['created_at'].isoformat(),
                 'action': row['action'], 'entityType': row['entity_type'],
                 'entityId': str(row['entity_id']),
-                'admin': row['admin_tag'] or f'ID {row["admin_tg_id"]}',
+                'admin': row['actor_display_name'] or 'Удалённый аккаунт',
+                'accountId': row['actor_id'],
             }
-            for row in get_recent_audit()
+            for row in get_recent_staff_audit()
         ],
     }

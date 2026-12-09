@@ -17,7 +17,9 @@ class StaffOperationsIntegrationTests(PostgresTestCase):
 
         self.account = create_staff_account('operations_admin', 'Operations Admin', 'ADMIN', PASSWORD)
         self.content = create_staff_account('operations_content', 'Operations Content', 'CONTENT', PASSWORD)
-        queries.db("INSERT INTO games (code, name) VALUES ('genshin', 'Genshin Impact')").close()
+        queries.db(
+            "INSERT INTO games (code, name) VALUES ('genshin', 'Genshin Impact'), ('hsr', 'Honkai: Star Rail'), ('zzz', 'Zenless Zone Zero')"
+        ).close()
         self.client = TestClient(create_app(), base_url='http://localhost')
         self.session = self.login(self.client, 'operations_admin')
 
@@ -118,7 +120,7 @@ class StaffOperationsIntegrationTests(PostgresTestCase):
             headers={'X-CSRF-Token': self.session['csrfToken']},
         )
         self.assertEqual(renamed.status_code, 200, renamed.text)
-        options = self.client.get('/api/staff/characters')
+        options = self.client.get('/api/staff/characters/options')
         self.assertEqual(options.status_code, 200, options.text)
         catalog_id = options.json()['catalog'][0]['id']
         image = Path('web/static/tierlists/characters/furina.webp').read_bytes()
@@ -169,6 +171,43 @@ class StaffOperationsIntegrationTests(PostgresTestCase):
         ).all()
         self.assertTrue({'user', 'user_title', 'position', 'character'} <= {row['entity_type'] for row in entities})
         self.assertEqual(queries.db('SELECT COUNT(*) AS count FROM admin_audit_log').one()['count'], 0)
+
+    def test_character_pagination_and_catalog_search(self):
+        user = queries.ensure_user(113, 'catalog_player')
+        queries.db(
+            '''
+            INSERT INTO character_catalog (id, game_code, name, image, data, position)
+            VALUES ('catalog-role', 'genshin', 'Тестовый канон', '/static/api-media-link.svg',
+                '{"name": "Canonical Test"}'::jsonb, 0)
+            '''
+        ).close()
+        for index in range(11):
+            queries.db(
+                'INSERT INTO character (owner_user_id, name, catalog_id) VALUES (%s, %s, %s)',
+                (user['id'], f'Роль {index}', 'catalog-role'),
+            ).close()
+        first = self.client.get('/api/staff/characters?page_size=10')
+        self.assertEqual(first.status_code, 200, first.text)
+        self.assertEqual(first.json()['total'], 11)
+        self.assertEqual(first.json()['pages'], 2)
+        self.assertEqual(len(first.json()['characters']), 10)
+        self.assertNotIn('catalog', first.json())
+        form_options = self.client.get('/api/staff/characters/options')
+        self.assertEqual(form_options.status_code, 200, form_options.text)
+        self.assertEqual(len(form_options.json()['catalog']), 1)
+        second = self.client.get('/api/staff/characters?page_size=10&page=2')
+        self.assertEqual(second.status_code, 200, second.text)
+        self.assertEqual(len(second.json()['characters']), 1)
+        filtered = self.client.get('/api/staff/characters?q=Роль 10')
+        self.assertEqual(filtered.json()['total'], 1)
+        self.assertEqual(filtered.json()['characters'][0]['name'], 'Роль 10')
+        self.assertEqual(self.client.get('/api/staff/characters?page=3').status_code, 404)
+        options = self.client.get('/api/staff/characters/catalog-options?q=Canonical Test')
+        self.assertEqual(options.status_code, 200, options.text)
+        self.assertEqual(options.json()['options'][0]['id'], 'catalog-role')
+        detail = self.client.get('/api/staff/characters/catalog-options/catalog-role')
+        self.assertEqual(detail.status_code, 200, detail.text)
+        self.assertEqual(detail.json()['name'], 'Тестовый канон')
 
     def test_tags_aliases_and_affiliations(self):
         user = queries.ensure_user(103, 'tag_player')
@@ -292,10 +331,68 @@ class StaffOperationsIntegrationTests(PostgresTestCase):
         self.assertEqual({'game_mode', 'helper', 'help_request'}, {row['entity_type'] for row in entities})
         self.assertEqual(queries.db('SELECT COUNT(*) AS count FROM admin_audit_log').one()['count'], 0)
 
+    def test_assistance_details_history_and_reassignment(self):
+        requester = queries.ensure_user(110, 'help_requester')
+        first = queries.ensure_user(111, 'first_helper')
+        second = queries.ensure_user(112, 'second_helper')
+        created = self.client.post('/api/staff/assistance/modes', json={
+            'gameCode': 'genshin', 'name': 'Еженедельные боссы',
+        }, headers={'X-CSRF-Token': self.session['csrfToken']})
+        self.assertEqual(created.status_code, 201, created.text)
+        mode_id = created.json()['id']
+        for user in (first, second):
+            queries.db(
+                'INSERT INTO helper_profiles (user_id, dm_available) VALUES (%s, TRUE)',
+                (user['id'],),
+            ).close()
+            queries.db(
+                'INSERT INTO helper_modes (user_id, mode_id) VALUES (%s, %s)',
+                (user['id'], mode_id),
+            ).close()
+        help_request = queries.db(
+            '''
+            INSERT INTO help_requests (requester_user_id, mode_id, chat_id)
+            VALUES (%s, %s, 100500) RETURNING id
+            ''', (requester['id'], mode_id),
+        ).one()
+        queries.db(
+            'INSERT INTO help_request_offers (request_id, helper_user_id) VALUES (%s, %s)',
+            (help_request['id'], first['id']),
+        ).close()
+        assigned = self.client.post(f'/api/staff/assistance/requests/{help_request["id"]}/helper', json={
+            'helperUserId': second['id'],
+        }, headers={'X-CSRF-Token': self.session['csrfToken']})
+        self.assertEqual(assigned.status_code, 200, assigned.text)
+        self.assertEqual(assigned.json()['helperId'], second['id'])
+        detail = self.client.get(f'/api/staff/assistance/requests/{help_request["id"]}')
+        self.assertEqual(detail.status_code, 200, detail.text)
+        payload = detail.json()
+        self.assertEqual(payload['request']['helperId'], second['id'])
+        self.assertEqual(payload['request']['status'], 'ASSIGNED')
+        self.assertEqual(len(payload['offers']), 2)
+        self.assertNotIn('tg_id', detail.text)
+        self.assertNotIn('chat_id', detail.text)
+        statuses = {row['helperId']: row['status'] for row in payload['offers']}
+        self.assertEqual(statuses[first['id']], 'CLOSED')
+        self.assertEqual(statuses[second['id']], 'ACCEPTED')
+        invalid = self.client.post(f'/api/staff/assistance/requests/{help_request["id"]}/helper', json={
+            'helperUserId': requester['id'],
+        }, headers={'X-CSRF-Token': self.session['csrfToken']})
+        self.assertEqual(invalid.status_code, 400)
+        audit = queries.db(
+            "SELECT * FROM staff_audit_log WHERE entity_type = 'help_request' AND action = 'assign'"
+        ).one()
+        self.assertEqual(audit['details']['to_helper_id'], second['id'])
+
     def test_wishes_management_rewards_winners_and_restart(self):
         overview = self.client.get('/api/staff/wishes')
         self.assertEqual(overview.status_code, 200, overview.text)
         event_id = overview.json()['event']['id']
+        other_game = self.client.get('/api/staff/wishes?game=hsr')
+        self.assertEqual(other_game.status_code, 200, other_game.text)
+        self.assertEqual(other_game.json()['event']['gameCode'], 'hsr')
+        self.assertIsNone(other_game.json()['selectedBannerId'])
+        self.assertEqual(other_game.json()['items'], [])
         changed = self.client.patch('/api/staff/wishes/event/allowance', json={
             'allowance': 320,
         }, headers={'X-CSRF-Token': self.session['csrfToken']})
@@ -412,6 +509,99 @@ class StaffOperationsIntegrationTests(PostgresTestCase):
             self.assertEqual(content_client.get('/api/staff/audit').status_code, 403)
         finally:
             content_client.close()
+
+    def test_game_delete_preserves_dependencies_and_system_games(self):
+        user = queries.ensure_user(107, 'game_player')
+        created = self.client.post('/api/staff/games', json={
+            'name': 'Dependent Game',
+        }, headers={'X-CSRF-Token': self.session['csrfToken']})
+        self.assertEqual(created.status_code, 201, created.text)
+        queries.db(
+            'INSERT INTO user_games (user_id, game_code) VALUES (%s, %s)',
+            (user['id'], 'dependent_game'),
+        ).close()
+        stream = self.client.post(
+            '/api/staff/calendar/streams',
+            json=self.payload(gameCode='dependent_game'),
+            headers={'X-CSRF-Token': self.session['csrfToken']},
+        )
+        self.assertEqual(stream.status_code, 201, stream.text)
+        blocked = self.client.delete(
+            '/api/staff/games/dependent_game', headers={'X-CSRF-Token': self.session['csrfToken']},
+        )
+        self.assertEqual(blocked.status_code, 409, blocked.text)
+        self.assertTrue(queries.game_code_exists('dependent_game'))
+        self.assertEqual(queries.get_user_games(user['id']), {'dependent_game'})
+        self.assertIsNotNone(queries.db(
+            'SELECT id FROM calendar_event WHERE id = %s', (stream.json()['id'],),
+        ).one())
+        listed = self.client.get('/api/staff/games').json()
+        game = next(row for row in listed['games'] if row['code'] == 'dependent_game')
+        self.assertFalse(game['canDelete'])
+        self.assertEqual(game['dependencies']['players'], 1)
+        self.assertEqual(game['dependencies']['calendarEvents'], 1)
+        self.assertIn('hsr', listed['automaticCalendarGames'])
+        self.assertIn('zzz', listed['automaticCalendarGames'])
+        self.assertNotIn('starrail', listed['automaticCalendarGames'])
+        self.assertNotIn('zenless', listed['automaticCalendarGames'])
+        system = self.client.delete(
+            '/api/staff/games/genshin', headers={'X-CSRF-Token': self.session['csrfToken']},
+        )
+        self.assertEqual(system.status_code, 409, system.text)
+        queries.db('DELETE FROM user_games WHERE user_id = %s', (user['id'],)).close()
+        self.client.delete(
+            f'/api/staff/calendar/streams/{stream.json()["id"]}',
+            headers={'X-CSRF-Token': self.session['csrfToken']},
+        )
+        deleted = self.client.delete(
+            '/api/staff/games/dependent_game', headers={'X-CSRF-Token': self.session['csrfToken']},
+        )
+        self.assertEqual(deleted.status_code, 200, deleted.text)
+
+    def test_character_update_and_assignment_roll_back_together(self):
+        owner = queries.ensure_user(108, 'rollback_owner')
+        other = queries.ensure_user(109, 'rollback_other')
+        queries.db(
+            '''
+            INSERT INTO character_catalog (id, game_code, name, image, data, position)
+            VALUES ('rollback-role', 'genshin', 'Тестовый канон', '/static/api-media-link.svg', '{}', 0)
+            '''
+        ).close()
+        created = self.client.post('/api/staff/characters', data={
+            'owner_user_id': str(owner['id']), 'name': 'Исходная роль', 'catalog_id': 'rollback-role',
+            'description': 'Исходное описание', 'position_id': '', 'wiki_url': '', 'is_primary': 'true',
+        }, headers={'X-CSRF-Token': self.session['csrfToken']})
+        self.assertEqual(created.status_code, 201, created.text)
+        character = created.json()['character']
+        for index in range(3):
+            queries.db(
+                'INSERT INTO character (owner_user_id, name, catalog_id) VALUES (%s, %s, %s)',
+                (other['id'], f'Занятая роль {index}', 'rollback-role'),
+            ).close()
+        response = self.client.patch(f'/api/staff/characters/{character["id"]}', data={
+            'name': 'Изменение не должно сохраниться', 'catalog_id': 'rollback-role',
+            'description': 'Частичное изменение', 'wiki_url': '', 'position_id': '',
+            'version': str(character['version']), 'photo_position_x': '50', 'photo_position_y': '50',
+            'remove_photo': 'false', 'owner_user_id': str(other['id']), 'is_primary': 'true',
+        }, headers={'X-CSRF-Token': self.session['csrfToken']})
+        self.assertEqual(response.status_code, 400, response.text)
+        stored = queries.db('SELECT * FROM character WHERE id = %s', (character['id'],)).one()
+        self.assertEqual(stored['name'], 'Исходная роль')
+        self.assertEqual(stored['description'], 'Исходное описание')
+        self.assertEqual(stored['owner_user_id'], owner['id'])
+        self.assertEqual(stored['lock_version'], character['version'])
+        queries.db('DELETE FROM character WHERE owner_user_id = %s AND name = %s', (other['id'], 'Занятая роль 0')).close()
+        updated = self.client.patch(f'/api/staff/characters/{character["id"]}', data={
+            'name': 'Атомарное изменение', 'catalog_id': 'rollback-role',
+            'description': 'Сохранено вместе с владельцем', 'wiki_url': '', 'position_id': '',
+            'version': str(character['version']), 'photo_position_x': '50', 'photo_position_y': '50',
+            'remove_photo': 'false', 'owner_user_id': str(other['id']), 'is_primary': 'true',
+        }, headers={'X-CSRF-Token': self.session['csrfToken']})
+        self.assertEqual(updated.status_code, 200, updated.text)
+        stored = queries.db('SELECT * FROM character WHERE id = %s', (character['id'],)).one()
+        self.assertEqual(stored['name'], 'Атомарное изменение')
+        self.assertEqual(stored['owner_user_id'], other['id'])
+        self.assertTrue(stored['is_primary'])
 
     def test_stream_management_requires_admin_and_csrf(self):
         content_client = TestClient(self.client.app, base_url='http://localhost')

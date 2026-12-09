@@ -232,24 +232,28 @@ def record_wish_activity(
 
 
 def record_wish_activity_for_tg(rule_code, tg_id, source_type, source_id, now=None):
-    from database.wishes import get_or_create_current_wish_event
+    from database.wishes import get_or_create_current_wish_events
 
-    event = get_or_create_current_wish_event()
+    events = get_or_create_current_wish_events()
     with db.transaction() as tx:
         user = tx('SELECT id FROM users WHERE tg_id = %s AND left_at IS NULL', (tg_id,)).one()
         if not user:
             return None
-        return record_wish_activity_tx(
-            tx, event['id'], user['id'], rule_code, source_type, source_id, now,
-        )
+        rewards = [
+            record_wish_activity_tx(
+                tx, event['id'], user['id'], rule_code, source_type, source_id, now,
+            )
+            for event in events
+        ]
+        return next((reward for reward in rewards if reward), None)
 
 
 def record_new_tag_activity(tg_id, tag_id, now=None):
-    from database.wishes import get_or_create_current_wish_event
+    from database.wishes import get_or_create_current_wish_events
 
     now = now or datetime.now(MOSCOW_TZ)
     activity_date = now.astimezone(MOSCOW_TZ).date()
-    event = get_or_create_current_wish_event()
+    events = get_or_create_current_wish_events()
     with db.transaction() as tx:
         user = tx('SELECT id FROM users WHERE tg_id = %s AND left_at IS NULL', (tg_id,)).one()
         tag = tx(
@@ -262,9 +266,13 @@ def record_new_tag_activity(tg_id, tag_id, now=None):
         ).one()
         if not user or not tag:
             return None
-        return record_wish_activity_tx(
-            tx, event['id'], user['id'], 'new_tag', 'tag', tag_id, now,
-        )
+        rewards = [
+            record_wish_activity_tx(
+                tx, event['id'], user['id'], 'new_tag', 'tag', tag_id, now,
+            )
+            for event in events
+        ]
+        return next((reward for reward in rewards if reward), None)
 
 
 def get_wish_reward_progress(event_id, user_id):

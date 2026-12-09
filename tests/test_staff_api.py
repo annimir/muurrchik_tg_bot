@@ -92,6 +92,14 @@ class StaffApiIntegrationTests(PostgresTestCase):
         self.assertEqual(updated.json()['role'], 'ADMIN')
         self.assertEqual(updated.json()['displayName'], 'Editor Admin')
 
+        target_client = TestClient(self.client.app, base_url='http://localhost')
+        self.addCleanup(target_client.close)
+        target_session = self.login('editor_local', password='editor-test-password', client=target_client)
+        game = target_client.post('/api/staff/games', json={'name': 'Audit Target Game'}, headers={
+            'X-CSRF-Token': target_session['csrfToken'],
+        })
+        self.assertEqual(game.status_code, 201, game.text)
+
         deleted = self.client.delete(
             f'/api/staff/accounts/{account["id"]}', headers={'X-CSRF-Token': csrf},
         )
@@ -102,6 +110,28 @@ class StaffApiIntegrationTests(PostgresTestCase):
             'login': 'editor_local', 'password': 'editor-test-password',
         })
         self.assertEqual(rejected.status_code, 401)
+
+        audit = self.client.get('/api/staff/audit?entity_type=staff_account')
+        self.assertEqual(audit.status_code, 200, audit.text)
+        self.assertEqual([item['action'] for item in audit.json()['items']], ['delete', 'update', 'create'])
+        self.assertNotIn('editor-test-password', audit.text)
+        self.assertNotIn('password_hash', audit.text)
+        deleted_author = self.client.get(f'/api/staff/audit?account_id={account["id"]}')
+        self.assertEqual(deleted_author.status_code, 200, deleted_author.text)
+        self.assertEqual(deleted_author.json()['total'], 1)
+        entry = deleted_author.json()['items'][0]
+        self.assertEqual(entry['entityType'], 'game')
+        self.assertEqual(entry['accountName'], 'Editor Admin')
+        self.assertEqual(entry['accountLogin'], 'editor_local')
+        self.assertTrue(any(
+            str(option['id']) == account['id'] for option in deleted_author.json()['filters']['accounts']
+        ))
+        dashboard = self.client.get('/api/staff/dashboard')
+        self.assertEqual(dashboard.status_code, 200, dashboard.text)
+        latest = dashboard.json()['audit'][0]
+        self.assertEqual(latest['entityType'], 'staff_account')
+        self.assertEqual(latest['action'], 'delete')
+        self.assertEqual(latest['admin'], 'Owner')
 
     def test_admin_and_content_cannot_manage_accounts(self):
         for login in ('admin_local', 'content_local'):

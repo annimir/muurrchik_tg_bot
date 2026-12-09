@@ -27,6 +27,9 @@ class WishRewardDatabaseTests(PostgresTestCase):
 
         self.rewards = wish_rewards
         self.wishes = wishes
+        queries.db(
+            "INSERT INTO games (code, name) VALUES ('genshin', 'Genshin Impact'), ('hsr', 'Honkai: Star Rail'), ('zzz', 'Zenless Zone Zero')"
+        ).close()
         self.user = queries.ensure_user(100, 'player')
         self.event = wishes.get_or_create_current_wish_event()
         self.banner = wishes.list_wish_banners(self.event['id'], active_only=True)[0]

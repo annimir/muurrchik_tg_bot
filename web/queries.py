@@ -340,9 +340,15 @@ def get_public_user_characters(user_id):
     ).all()
 
 
-def list_characters(limit=30, offset=0):
+def list_characters(limit=30, offset=0, search=''):
+    where = 'TRUE'
+    params = []
+    if search.strip():
+        where = "(c.name ILIKE %s OR u.tag ILIKE %s OR cc.name ILIKE %s OR g.name ILIKE %s)"
+        params.extend([f'%{search.strip()}%'] * 4)
+    params.extend([limit, offset])
     return db(
-        '''
+        f'''
         SELECT c.id, c.name, c.description, c.photo_file_id, c.photo_position_x, c.photo_position_y, c.is_primary,
             c.birth_date, c.wiki_url, u.id AS owner_id, u.tag AS owner_tag,
             cc.id AS catalog_id, cc.game_code, g.name AS game_name,
@@ -358,19 +364,29 @@ def list_characters(limit=30, offset=0):
         LEFT JOIN positions p ON p.id = c.position_id
         LEFT JOIN character_catalog cc ON cc.id = c.catalog_id
         LEFT JOIN games g ON g.code = cc.game_code
+        WHERE {where}
         ORDER BY c.is_primary DESC, c.name
         LIMIT %s OFFSET %s
         ''',
-        (limit, offset),
+        tuple(params),
     ).all()
 
 
-def count_characters():
+def count_characters(search=''):
+    where = 'TRUE'
+    params = []
+    if search.strip():
+        where = "(c.name ILIKE %s OR u.tag ILIKE %s OR cc.name ILIKE %s OR g.name ILIKE %s)"
+        params.extend([f'%{search.strip()}%'] * 4)
     return db(
-        '''
+        f'''
         SELECT COUNT(*) AS cnt FROM character c
-        JOIN users u ON u.id = c.owner_user_id WHERE u.left_at IS NULL
-        '''
+        JOIN users u ON u.id = c.owner_user_id AND u.left_at IS NULL
+        LEFT JOIN character_catalog cc ON cc.id = c.catalog_id
+        LEFT JOIN games g ON g.code = cc.game_code
+        WHERE {where}
+        ''',
+        tuple(params),
     ).one()['cnt']
 
 
@@ -893,11 +909,51 @@ def create_admin_game(admin_tg_id, name, code, staff_account_id=None):
         return code
 
 
+class GameDeleteConflictError(ValueError):
+    pass
+
+
+def list_admin_game_dependencies(code=None, executor=db):
+    filter_sql = 'WHERE g.code = %s' if code else ''
+    params = (code,) if code else ()
+    rows = executor(
+        f'''
+        SELECT g.code,
+            (SELECT COUNT(*) FROM user_games ug WHERE ug.game_code = g.code) AS players,
+            (SELECT COUNT(*) FROM calendar_event ce WHERE ce.game_code = g.code) AS calendar_events,
+            (SELECT COUNT(*) FROM calendar_activity ca WHERE ca.game_code = g.code) AS calendar_activities,
+            (SELECT COUNT(*) FROM tier_list_game tlg WHERE tlg.game_code = g.code) AS tierlists,
+            (SELECT COUNT(*) FROM game_modes gm WHERE gm.game_code = g.code) AS assistance_modes,
+            (SELECT COUNT(*) FROM character_catalog cc WHERE cc.game_code = g.code) AS catalog_characters
+        FROM games g
+        {filter_sql}
+        ''',
+        params,
+    ).all()
+    return rows if code is None else (rows[0] if rows else None)
+
+
 def delete_admin_game(admin_tg_id, code, staff_account_id=None):
+    from services.games import AUTOMATIC_CALENDAR_GAME_CODES
+
     with db.transaction() as tx:
-        game = tx('DELETE FROM games WHERE code = %s RETURNING name', (code,)).one()
+        game = tx('SELECT name FROM games WHERE code = %s FOR UPDATE', (code,)).one()
         if not game:
             raise ValueError('Игра не найдена')
+        if code in AUTOMATIC_CALENDAR_GAME_CODES:
+            raise GameDeleteConflictError('Нельзя удалить игру с автоматическим календарём')
+        dependencies = list_admin_game_dependencies(code, tx)
+        labels = {
+            'players': 'игроки', 'calendar_events': 'события календаря',
+            'calendar_activities': 'циклы', 'tierlists': 'тирлисты',
+            'assistance_modes': 'режимы помощи', 'catalog_characters': 'персонажи каталога',
+        }
+        used = [f'{labels[key]}: {dependencies[key]}' for key in labels if dependencies[key]]
+        if used:
+            raise GameDeleteConflictError(
+                f'Игра используется ({", ".join(used)}). Сначала удалите или перенесите эти связи.'
+            )
+        tx('DELETE FROM games WHERE code = %s', (code,)).close()
         _audit(tx, admin_tg_id, 'delete', 'game', code, {'name': game['name']}, staff_account_id)
 
 
@@ -1105,33 +1161,85 @@ def create_character(
         return row['id']
 
 
+def _assign_character_tx(tx, admin_tg_id, character_id, owner_user_id, is_primary, staff_account_id):
+    character = tx('SELECT * FROM character WHERE id = %s FOR UPDATE', (character_id,)).one()
+    if not character:
+        raise ValueError('Персонаж не найден')
+    if not tx('SELECT 1 FROM users WHERE id = %s FOR UPDATE', (owner_user_id,)).one():
+        raise ValueError('Игрок не найден')
+    if character['owner_user_id'] != owner_user_id:
+        count = tx(
+            'SELECT COUNT(*) AS cnt FROM character WHERE owner_user_id = %s',
+            (owner_user_id,),
+        ).one()['cnt']
+        if count >= 3:
+            raise ValueError('У игрока уже максимальное количество персонажей: 3')
+    if is_primary:
+        tx('UPDATE character SET is_primary = FALSE WHERE owner_user_id = %s', (owner_user_id,)).close()
+    tx(
+        'UPDATE character SET owner_user_id = %s, is_primary = %s WHERE id = %s',
+        (owner_user_id, is_primary, character_id),
+    ).close()
+    _audit(tx, admin_tg_id, 'assign', 'character', character_id, {
+        'from_user_id': character['owner_user_id'], 'to_user_id': owner_user_id,
+    }, staff_account_id=staff_account_id)
+
+
 def assign_character(admin_tg_id, character_id, owner_user_id, is_primary=False, staff_account_id=None):
     with db.transaction() as tx:
-        character = tx('SELECT * FROM character WHERE id = %s FOR UPDATE', (character_id,)).one()
-        if not character:
-            raise ValueError('Персонаж не найден')
-        if not tx('SELECT 1 FROM users WHERE id = %s FOR UPDATE', (owner_user_id,)).one():
-            raise ValueError('Игрок не найден')
-        if character['owner_user_id'] != owner_user_id:
-            count = tx(
-                'SELECT COUNT(*) AS cnt FROM character WHERE owner_user_id = %s',
-                (owner_user_id,),
-            ).one()['cnt']
-            if count >= 3:
-                raise ValueError('У игрока уже максимальное количество персонажей: 3')
-        if is_primary:
-            tx('UPDATE character SET is_primary = FALSE WHERE owner_user_id = %s', (owner_user_id,)).close()
-        tx(
-            'UPDATE character SET owner_user_id = %s, is_primary = %s WHERE id = %s',
-            (owner_user_id, is_primary, character_id),
-        ).close()
-        _audit(tx, admin_tg_id, 'assign', 'character', character_id, {
-            'from_user_id': character['owner_user_id'], 'to_user_id': owner_user_id,
-        }, staff_account_id=staff_account_id)
+        _assign_character_tx(
+            tx, admin_tg_id, character_id, owner_user_id, is_primary, staff_account_id,
+        )
 
 
 def get_admin_character(character_id):
     return db('SELECT * FROM character WHERE id = %s', (character_id,)).one()
+
+
+def _update_character_tx(
+    tx, admin_tg_id, character_id, name, birth_date, description, wiki_url,
+    position_id, version, photo_file_id, photo_position_x, photo_position_y,
+    catalog_id, staff_account_id,
+):
+    current = tx(
+        'SELECT lock_version FROM character WHERE id = %s FOR UPDATE', (character_id,),
+    ).one()
+    if not current:
+        raise ValueError('Персонаж не найден')
+    if current['lock_version'] != version:
+        raise ConcurrentEditError(
+            'Персонажа уже изменил другой администратор. Проверьте данные и нажмите «Сохранить» ещё раз для перезаписи.'
+        )
+    if tx(
+        'SELECT 1 FROM character WHERE lower(name) = lower(%s) AND id <> %s',
+        (name, character_id),
+    ).one():
+        raise ValueError('Персонаж с таким именем уже существует')
+    _validate_character_position(tx, position_id, character_id)
+    photo_assignment = '' if photo_file_id is _UNSET else ', photo_file_id = %s'
+    catalog_assignment = ', catalog_id = %s' if catalog_id else ''
+    params = [
+        name, birth_date, description, wiki_url, position_id,
+        photo_position_x, photo_position_y,
+    ]
+    if photo_file_id is not _UNSET:
+        params.append(photo_file_id)
+    if catalog_id:
+        params.append(catalog_id)
+    params.append(character_id)
+    tx(
+        f'''
+        UPDATE character
+        SET name = %s, birth_date = %s, description = %s, wiki_url = %s, position_id = %s,
+            photo_position_x = %s, photo_position_y = %s,
+            lock_version = lock_version + 1{photo_assignment}{catalog_assignment}
+        WHERE id = %s
+        ''',
+        tuple(params),
+    ).close()
+    _audit(tx, admin_tg_id, 'update', 'character', character_id, {
+        'name': name, 'position_id': position_id, 'photo_changed': photo_file_id is not _UNSET,
+    }, staff_account_id=staff_account_id)
 
 
 def update_character(
@@ -1140,45 +1248,34 @@ def update_character(
     photo_position_x=50, photo_position_y=50, catalog_id=None, staff_account_id=None,
 ):
     with db.transaction() as tx:
+        _update_character_tx(
+            tx, admin_tg_id, character_id, name, birth_date, description, wiki_url,
+            position_id, version, photo_file_id, photo_position_x, photo_position_y,
+            catalog_id, staff_account_id,
+        )
+
+
+def update_character_with_assignment(
+    admin_tg_id, character_id, name, owner_user_id, is_primary, birth_date=None,
+    description=None, wiki_url=None, position_id=None, version=None, photo_file_id=_UNSET,
+    photo_position_x=50, photo_position_y=50, catalog_id=None, staff_account_id=None,
+):
+    with db.transaction() as tx:
         current = tx(
-            'SELECT lock_version FROM character WHERE id = %s FOR UPDATE', (character_id,),
+            'SELECT owner_user_id, is_primary FROM character WHERE id = %s FOR UPDATE',
+            (character_id,),
         ).one()
         if not current:
             raise ValueError('Персонаж не найден')
-        if current['lock_version'] != version:
-            raise ConcurrentEditError(
-                'Персонажа уже изменил другой администратор. Проверьте данные и нажмите «Сохранить» ещё раз для перезаписи.'
+        _update_character_tx(
+            tx, admin_tg_id, character_id, name, birth_date, description, wiki_url,
+            position_id, version, photo_file_id, photo_position_x, photo_position_y,
+            catalog_id, staff_account_id,
+        )
+        if (current['owner_user_id'], current['is_primary']) != (owner_user_id, is_primary):
+            _assign_character_tx(
+                tx, admin_tg_id, character_id, owner_user_id, is_primary, staff_account_id,
             )
-        if tx(
-            'SELECT 1 FROM character WHERE lower(name) = lower(%s) AND id <> %s',
-            (name, character_id),
-        ).one():
-            raise ValueError('Персонаж с таким именем уже существует')
-        _validate_character_position(tx, position_id, character_id)
-        photo_assignment = '' if photo_file_id is _UNSET else ', photo_file_id = %s'
-        catalog_assignment = ', catalog_id = %s' if catalog_id else ''
-        params = [
-            name, birth_date, description, wiki_url, position_id,
-            photo_position_x, photo_position_y,
-        ]
-        if photo_file_id is not _UNSET:
-            params.append(photo_file_id)
-        if catalog_id:
-            params.append(catalog_id)
-        params.append(character_id)
-        tx(
-            f'''
-            UPDATE character
-            SET name = %s, birth_date = %s, description = %s, wiki_url = %s, position_id = %s,
-                photo_position_x = %s, photo_position_y = %s,
-                lock_version = lock_version + 1{photo_assignment}{catalog_assignment}
-            WHERE id = %s
-            ''',
-            tuple(params),
-        ).close()
-        _audit(tx, admin_tg_id, 'update', 'character', character_id, {
-            'name': name, 'position_id': position_id, 'photo_changed': photo_file_id is not _UNSET,
-        }, staff_account_id=staff_account_id)
 
 
 def delete_character(admin_tg_id, character_id, staff_account_id=None):
