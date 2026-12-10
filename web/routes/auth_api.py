@@ -41,6 +41,7 @@ def _session_payload(session):
             'id': str(user['id']),
             'slug': str(user['id']),
             'tag': user['tag'],
+            'avatarUrl': f'{config.web_public_base_url.rstrip("/")}/media/users/{user["id"]}/avatar',
             'isAdmin': session['tg_id'] in get_all_admin_ids(),
         },
         'csrfToken': session['csrf'],
