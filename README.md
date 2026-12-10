@@ -325,6 +325,7 @@ hoyoverse_news:
 
 - `GET /api/v1/media` и `/media/{id}` — галерея по 24 материала с
   `page/pages/total`, фильтрами `kind`, `tag`, `game`, датами и сортировкой;
+  повторяемые `tag` и `game` работают как OR на сервере и сохраняют серверную пагинацию;
 - `GET /api/v1/news` и `/news/{id}` — список и полная опубликованная новость;
 - `GET /api/v1/players` и `/players/{slug}` — игроки и профили;
 - `GET /api/v1/characters` и `/characters/{id}` — персонажи игроков, владельцы,

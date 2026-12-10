@@ -79,6 +79,45 @@ class PublicApiTests(PostgresTestCase):
             self.client.get('/api/v1/media', headers={'Origin': 'https://example.com'}).headers,
         )
 
+    def test_media_supports_repeated_tag_and_game_filters(self):
+        queries.db("INSERT INTO games (code, name) VALUES ('hsr', 'Honkai: Star Rail')").close()
+        queries.db(
+            '''
+            INSERT INTO character_catalog (id, game_code, name, image, data, position)
+            VALUES ('hsr-test', 'hsr', 'HSR Test', '/static/api-media-link.svg', '{}', 0)
+            '''
+        ).close()
+        second_tag = queries.create_tag('secondary')
+        queries.log_tag_usage(
+            second_tag['id'], 12, self.user['tg_id'], 'photo', chat_id=200,
+            media_file_id='second-photo', media_file_unique_id='second-unique',
+        )
+        queries.db(
+            '''
+            INSERT INTO tag_character (tag_id, character_id, relation)
+            SELECT %s, id, 'main' FROM character_catalog WHERE game_code = 'genshin' ORDER BY id LIMIT 1
+            ''',
+            (self.tag['id'],),
+        ).close()
+        queries.db(
+            '''
+            INSERT INTO tag_character (tag_id, character_id, relation)
+            SELECT %s, id, 'main' FROM character_catalog WHERE game_code = 'hsr' ORDER BY id LIMIT 1
+            ''',
+            (second_tag['id'],),
+        ).close()
+
+        response = self.client.get('/api/v1/media?kind=photo&tag=Adventure&tag=Secondary&tag=Adventure')
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.json()['total'], 2)
+        self.assertEqual(len({item['id'] for item in response.json()['items']}), 2)
+
+        response = self.client.get('/api/v1/media?kind=photo&game=genshin&game=hsr')
+        self.assertEqual(response.json()['total'], 2, response.text)
+        self.assertEqual(self.client.get('/api/v1/media?kind=photo&tag=Adventure&tag=unknown').json()['total'], 1)
+        self.assertEqual(self.client.get('/api/v1/media?tag=unknown').json()['total'], 0)
+        self.assertEqual(self.client.get('/api/v1/media?game=unknown').status_code, 400)
+
     def test_players_profiles_and_news(self):
         from database.news import create_news
 
@@ -158,6 +197,11 @@ class PublicApiTests(PostgresTestCase):
             schema['paths']['/api/v1/media']['get']['responses']['200']['content']['application/json']['schema']['$ref'],
             '#/components/schemas/MediaPage',
         )
+        parameters = {
+            parameter['name']: parameter for parameter in schema['paths']['/api/v1/media']['get']['parameters']
+        }
+        self.assertEqual(parameters['tag']['schema']['type'], 'array')
+        self.assertEqual(parameters['game']['schema']['type'], 'array')
         self.assertTrue({
             'MediaAuthor', 'MediaItem', 'MediaPage', 'NewsItem', 'PlayerCharacter',
             'PlayerProfile', 'PlayerSummary', 'PlayerTierlist', 'HTTPValidationError', 'ValidationError',
