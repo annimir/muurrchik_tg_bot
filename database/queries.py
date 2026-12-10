@@ -461,7 +461,8 @@ def get_user_character_count(user_id) -> int:
 
 def get_user_characters(user_id):
     query = '''
-        SELECT c.*, cc.birth_month, cc.birth_day, cc.image AS catalog_image,
+        SELECT c.*, make_date(2000, cc.birth_month::integer, cc.birth_day::integer) AS birth_date,
+            cc.birth_month, cc.birth_day, cc.image AS catalog_image,
             cc.game_code, g.name AS game_name
         FROM character c
         LEFT JOIN character_catalog cc ON cc.id = c.catalog_id
@@ -475,7 +476,8 @@ def get_user_characters(user_id):
 def get_character_by_id(character_id):
     return db(
         '''
-        SELECT c.*, cc.birth_month, cc.birth_day, cc.image AS catalog_image,
+        SELECT c.*, make_date(2000, cc.birth_month::integer, cc.birth_day::integer) AS birth_date,
+            cc.birth_month, cc.birth_day, cc.image AS catalog_image,
             cc.game_code, g.name AS game_name
         FROM character c
         LEFT JOIN character_catalog cc ON cc.id = c.catalog_id
@@ -514,14 +516,14 @@ def create_character_row(owner_user_id, name, birth_date, photo_file_id, descrip
     catalog_id = resolve_catalog_for_character(name)
     sync_catalog_birthday(catalog_id, birth_date)
     query = '''
-        INSERT INTO character (owner_user_id, name, birth_date, photo_file_id, description, is_primary, catalog_id)
-        VALUES (%s, %s, %s, %s, %s, %s, %s)
+        INSERT INTO character (owner_user_id, name, photo_file_id, description, is_primary, catalog_id)
+        VALUES (%s, %s, %s, %s, %s, %s)
         RETURNING *
     '''
-    return db(query, (owner_user_id, name, birth_date, photo_file_id, description, is_primary, catalog_id)).one()
+    return db(query, (owner_user_id, name, photo_file_id, description, is_primary, catalog_id)).one()
 
 
-def apply_character_edit(character_id, description=None, photo_file_id=None, birth_date=None):
+def apply_character_edit(character_id, description=None, photo_file_id=None):
     fields = []
     params = []
 
@@ -531,9 +533,6 @@ def apply_character_edit(character_id, description=None, photo_file_id=None, bir
     if photo_file_id is not None:
         fields.append('photo_file_id = %s')
         params.append(photo_file_id)
-    if birth_date is not None:
-        fields.append('birth_date = %s')
-        params.append(birth_date)
 
     if not fields:
         return
@@ -554,7 +553,8 @@ def set_character_primary(user_id, character_id):
 def get_primary_character(user_id):
     return db(
         '''
-        SELECT c.*, cc.birth_month, cc.birth_day, cc.image AS catalog_image,
+        SELECT c.*, make_date(2000, cc.birth_month::integer, cc.birth_day::integer) AS birth_date,
+            cc.birth_month, cc.birth_day, cc.image AS catalog_image,
             cc.game_code, g.name AS game_name
         FROM character c
         LEFT JOIN character_catalog cc ON cc.id = c.catalog_id
@@ -570,18 +570,26 @@ def get_primary_character(user_id):
 def create_character_request(
     request_type, user_id, chat_id, character_id=None,
     name=None, birth_date=None, description=None, photo_file_id=None,
-    requester_display_name=None, requester_username=None,
+    requester_display_name=None, requester_username=None, catalog_id=None,
 ):
+    if catalog_id is None and request_type == 'create':
+        from services.character_catalog import resolve_catalog_for_character
+
+        catalog_id = resolve_catalog_for_character(name)
+    elif catalog_id is None and character_id is not None:
+        catalog_id = db('SELECT catalog_id FROM character WHERE id = %s', (character_id,)).one()['catalog_id']
+    if not catalog_id:
+        raise ValueError('Канонический персонаж не выбран')
     query = '''
         INSERT INTO character_requests
-            (request_type, user_id, character_id, chat_id, name, birth_date, description, photo_file_id,
-             requester_display_name, requester_username)
-        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+            (request_type, user_id, character_id, chat_id, name, catalog_id, birth_date, description,
+             photo_file_id, requester_display_name, requester_username)
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
         RETURNING id
     '''
     row = db(query, (
-        request_type, user_id, character_id, chat_id, name, birth_date, description, photo_file_id,
-        requester_display_name, requester_username,
+        request_type, user_id, character_id, chat_id, name, catalog_id, birth_date, description,
+        photo_file_id, requester_display_name, requester_username,
     )).one()
     return row['id']
 
@@ -601,6 +609,15 @@ def update_character_request_field(request_id, field, value):
     allowed = {'name', 'birth_date', 'description', 'photo_file_id'}
     if field not in allowed:
         raise ValueError(f'Недопустимое поле: {field}')
+    if field == 'name':
+        from services.character_catalog import resolve_catalog_for_character
+
+        catalog_id = resolve_catalog_for_character(value)
+        db(
+            'UPDATE character_requests SET name = %s, catalog_id = %s WHERE id = %s',
+            (value, catalog_id, request_id),
+        ).close()
+        return
     db(f'UPDATE character_requests SET {field} = %s WHERE id = %s', (value, request_id)).close()
 
 
@@ -635,21 +652,20 @@ def approve_character_create_request(request_id):
             raise CharacterApprovalError('character_name_taken')
 
         is_primary = count == 0
-        from services.character_catalog import resolve_catalog_for_character, sync_catalog_birthday
+        from services.character_catalog import sync_catalog_birthday
 
-        catalog_id = resolve_catalog_for_character(req['name'])
-        sync_catalog_birthday(catalog_id, req['birth_date'])
+        sync_catalog_birthday(req['catalog_id'], req['birth_date'])
         character = tx(
             '''
             INSERT INTO character (
-                owner_user_id, name, birth_date, photo_file_id, description, is_primary, catalog_id
+                owner_user_id, name, photo_file_id, description, is_primary, catalog_id
             )
-            VALUES (%s, %s, %s, %s, %s, %s, %s)
+            VALUES (%s, %s, %s, %s, %s, %s)
             RETURNING *
             ''',
             (
-                req['user_id'], req['name'], req['birth_date'], req['photo_file_id'],
-                req['description'], is_primary, catalog_id,
+                req['user_id'], req['name'], req['photo_file_id'],
+                req['description'], is_primary, req['catalog_id'],
             ),
         ).one()
 
@@ -689,9 +705,12 @@ def approve_character_edit_request(request_id):
         if not req or req['request_type'] != 'edit':
             return None
 
+        from services.character_catalog import sync_catalog_birthday
+
+        sync_catalog_birthday(req['catalog_id'], req['birth_date'])
         fields = []
         params = []
-        for field in ('description', 'photo_file_id', 'birth_date'):
+        for field in ('description', 'photo_file_id'):
             if req[field] is not None:
                 fields.append(f'{field} = %s')
                 params.append(req[field])

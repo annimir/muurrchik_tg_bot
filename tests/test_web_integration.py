@@ -583,9 +583,11 @@ class WebIntegrationTests(PostgresTestCase):
         csrf = self.admin_session()
         first = queries.ensure_user(100, 'first')
         second = queries.ensure_user(200, 'second')
+        from services.character_catalog import resolve_catalog_for_character
 
+        catalog_id = resolve_catalog_for_character('Hero')
         response = self.client.post('/admin/characters', data={
-            'owner_user_id': first['id'], 'name': 'Hero', 'birth_date': '',
+            'owner_user_id': first['id'], 'name': 'Hero', 'catalog_id': catalog_id,
             'description': 'Description', 'csrf_token': csrf,
         }, follow_redirects=False)
         self.assertEqual(response.status_code, 303)
@@ -616,7 +618,7 @@ class WebIntegrationTests(PostgresTestCase):
                 patch('web.routes.public.get_media_store', return_value=store),
             ):
                 response = self.client.post(f"/admin/characters/{character['id']}/edit", data={
-                    'name': 'Hero', 'birth_date': '', 'description': 'Description',
+                    'name': 'Hero', 'description': 'Description',
                     'wiki_url': 'https://wiki.example/hero', 'photo_position_x': 20,
                     'photo_position_y': 80, 'version': 1, 'csrf_token': csrf,
                 }, files={'photo': ('hero.png', image, 'image/png')}, follow_redirects=False)
@@ -635,7 +637,7 @@ class WebIntegrationTests(PostgresTestCase):
                 ).text)
 
                 response = self.client.post(f"/admin/characters/{character['id']}/edit", data={
-                    'name': 'Hero', 'birth_date': '', 'description': 'Description',
+                    'name': 'Hero', 'description': 'Description',
                     'wiki_url': '', 'remove_photo': 'true', 'version': 2, 'csrf_token': csrf,
                 }, follow_redirects=False)
                 self.assertEqual(response.status_code, 303)
@@ -652,7 +654,9 @@ class WebIntegrationTests(PostgresTestCase):
         position_id = queries.get_position_by_name('Leader')['id']
         first = queries.create_character_row(user['id'], 'First', None, None, 'Old', True)
         second = queries.create_character_row(user['id'], 'Second', None, None, 'Other', False)
+        from services.character_catalog import sync_catalog_birthday
 
+        sync_catalog_birthday(first['catalog_id'], date(2000, 2, 3))
         response = self.client.post(f'/admin/positions/{position_id}/edit', data={
             'name': 'Leader updated', 'csrf_token': csrf,
         }, follow_redirects=False)
@@ -661,7 +665,7 @@ class WebIntegrationTests(PostgresTestCase):
         self.assertIn('Leader updated', self.client.get('/admin/characters').text)
 
         response = self.client.post(f'/admin/characters/{first["id"]}/edit', data={
-            'name': 'Renamed', 'birth_date': '03.02', 'position_id': str(position_id),
+            'name': 'Renamed', 'position_id': str(position_id),
             'description': 'Updated', 'version': 1, 'csrf_token': csrf,
         }, follow_redirects=False)
         self.assertEqual(response.status_code, 303)
@@ -671,7 +675,7 @@ class WebIntegrationTests(PostgresTestCase):
         self.assertEqual(updated_character['position_id'], position_id)
 
         response = self.client.post(f'/admin/characters/{second["id"]}/edit', data={
-            'name': 'Second', 'birth_date': '', 'position_id': str(position_id),
+            'name': 'Second', 'position_id': str(position_id),
             'description': 'Other', 'version': 1, 'csrf_token': csrf,
         }, follow_redirects=False)
         self.assertEqual(response.status_code, 303)
@@ -696,6 +700,10 @@ class WebIntegrationTests(PostgresTestCase):
 
         csrf = self.admin_session()
         user = queries.ensure_user(100, 'player')
+        from services.character_catalog import resolve_catalog_for_character, sync_catalog_birthday
+
+        catalog_id = resolve_catalog_for_character('Hero')
+        sync_catalog_birthday(catalog_id, date(2000, 2, 3))
         image = b'\x89PNG\r\n\x1a\nimage-content'
         with tempfile.TemporaryDirectory() as cache_dir:
             store = TelegramMediaStore(cache_dir, 'test-token')
@@ -709,14 +717,14 @@ class WebIntegrationTests(PostgresTestCase):
                 self.assertIn('name="wiki_url"', form.text)
                 self.assertIn('name="photo"', form.text)
                 response = self.client.post('/admin/characters', data={
-                    'owner_user_id': user['id'], 'name': 'Hero', 'birth_date': '03.02',
+                    'owner_user_id': user['id'], 'name': 'Hero', 'catalog_id': catalog_id,
                     'description': 'Description', 'wiki_url': 'https://wiki.example/hero',
                     'csrf_token': csrf,
                 }, files={'photo': ('hero.png', image, 'image/png')}, follow_redirects=False)
                 self.assertEqual(response.status_code, 303)
                 character = queries.db("SELECT * FROM character WHERE name = 'Hero'").one()
                 self.assertEqual(character['wiki_url'], 'https://wiki.example/hero')
-                self.assertEqual(character['birth_date'].isoformat(), '2000-02-03')
+                self.assertEqual(queries.get_character_by_id(character['id'])['birth_date'].isoformat(), '2000-02-03')
                 self.assertTrue(character['photo_file_id'].startswith('local:'))
                 photo = self.client.get(f'/media/characters/{character["id"]}')
                 self.assertEqual(photo.content, image)
@@ -910,12 +918,12 @@ class WebIntegrationTests(PostgresTestCase):
         self.assertEqual(queries.get_user_card(user['id'])['bio'], 'Second admin')
 
         response = self.client.post(f'/admin/characters/{character["id"]}/edit', data={
-            'name': 'Hero', 'birth_date': '', 'description': 'First admin',
+            'name': 'Hero', 'description': 'First admin',
             'version': 1, 'csrf_token': second_csrf,
         }, follow_redirects=False)
         self.assertEqual(response.status_code, 303)
         stale_character = self.client.post(f'/admin/characters/{character["id"]}/edit', data={
-            'name': 'Hero', 'birth_date': '', 'description': 'Stale edit',
+            'name': 'Hero', 'description': 'Stale edit',
             'version': 1, 'csrf_token': second_csrf,
         })
         self.assertEqual(stale_character.status_code, 409)

@@ -257,7 +257,7 @@ async def staff_character_create(
         if photo and photo.filename:
             saved_photo = await get_media_store().save_upload(photo)
         character_id = create_character(
-            None, owner_user_id, name, None, description or None, is_primary,
+            None, owner_user_id, name, description or None, is_primary,
             _optional_position(position_id), wiki_url or None, saved_photo, catalog_id,
             staff_account_id=session['account_id'],
         )
@@ -299,8 +299,7 @@ async def staff_character_update(
             None, character_id, name,
             current['owner_user_id'] if owner_user_id is None else owner_user_id,
             current['is_primary'] if is_primary is None else is_primary,
-            current['birth_date'], description or None,
-            wiki_url or None, _optional_position(position_id), version, new_photo,
+            description or None, wiki_url or None, _optional_position(position_id), version, new_photo,
             photo_position_x, photo_position_y, catalog_id,
             staff_account_id=session['account_id'],
         )

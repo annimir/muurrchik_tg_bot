@@ -319,7 +319,8 @@ def get_public_user_characters(user_id):
     return db(
         '''
         SELECT c.id, c.name, c.description, c.photo_file_id, c.photo_position_x, c.photo_position_y, c.is_primary,
-            c.birth_date, u.id AS owner_id, u.tag AS owner_tag,
+            make_date(2000, cc.birth_month::integer, cc.birth_day::integer) AS birth_date,
+            u.id AS owner_id, u.tag AS owner_tag,
             cc.id AS catalog_id, cc.game_code, g.name AS game_name,
             cc.birth_month, cc.birth_day, cc.image AS catalog_image,
             p.name AS position_name, (SELECT STRING_AGG(DISTINCT aff.name, ', ' ORDER BY aff.name)
@@ -350,7 +351,8 @@ def list_characters(limit=30, offset=0, search=''):
     return db(
         f'''
         SELECT c.id, c.name, c.description, c.photo_file_id, c.photo_position_x, c.photo_position_y, c.is_primary,
-            c.birth_date, c.wiki_url, u.id AS owner_id, u.tag AS owner_tag,
+            make_date(2000, cc.birth_month::integer, cc.birth_day::integer) AS birth_date,
+            c.wiki_url, u.id AS owner_id, u.tag AS owner_tag,
             cc.id AS catalog_id, cc.game_code, g.name AS game_name,
             cc.birth_month, cc.birth_day, cc.image AS catalog_image,
             p.name AS position_name, (SELECT STRING_AGG(DISTINCT aff.name, ', ' ORDER BY aff.name)
@@ -393,7 +395,8 @@ def count_characters(search=''):
 def get_public_character(character_id):
     return db(
         '''
-        SELECT c.*, u.id AS owner_id, u.tag AS owner_tag,
+        SELECT c.*, make_date(2000, cc.birth_month::integer, cc.birth_day::integer) AS birth_date,
+            u.id AS owner_id, u.tag AS owner_tag,
             cc.game_code, g.name AS game_name, cc.birth_month, cc.birth_day,
             cc.image AS catalog_image, p.name AS position_name,
             (SELECT STRING_AGG(DISTINCT aff.name, ', ' ORDER BY aff.name)
@@ -1047,7 +1050,7 @@ def delete_admin_user_title(admin_tg_id, user_id, title_id, staff_account_id=Non
 def list_admin_characters():
     return db(
         '''
-        SELECT c.id, c.name, c.is_primary, c.description, c.birth_date,
+        SELECT c.id, c.name, c.is_primary, c.description,
             u.id AS owner_id, u.tag AS owner_tag
         FROM character c JOIN users u ON u.id = c.owner_user_id
         ORDER BY c.name
@@ -1120,13 +1123,11 @@ def _validate_character_position(tx, position_id, character_id=None):
 
 
 def create_character(
-    admin_tg_id, owner_user_id, name, birth_date=None, description=None, is_primary=False,
+    admin_tg_id, owner_user_id, name, description=None, is_primary=False,
     position_id=None, wiki_url=None, photo_file_id=None, catalog_id=None, staff_account_id=None,
 ):
-    from services.character_catalog import resolve_catalog_for_character, sync_catalog_birthday
-
-    catalog_id = catalog_id or resolve_catalog_for_character(name)
-    sync_catalog_birthday(catalog_id, birth_date)
+    if not catalog_id:
+        raise ValueError('Выберите канонического персонажа')
     with db.transaction() as tx:
         if not tx('SELECT 1 FROM users WHERE id = %s FOR UPDATE', (owner_user_id,)).one():
             raise ValueError('Игрок не найден')
@@ -1145,13 +1146,13 @@ def create_character(
         row = tx(
             '''
             INSERT INTO character (
-                owner_user_id, name, birth_date, description, is_primary, position_id,
+                owner_user_id, name, description, is_primary, position_id,
                 wiki_url, photo_file_id, catalog_id
             )
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s) RETURNING id
             ''',
             (
-                owner_user_id, name, birth_date, description, primary, position_id,
+                owner_user_id, name, description, primary, position_id,
                 wiki_url, photo_file_id, catalog_id,
             ),
         ).one()
@@ -1197,7 +1198,7 @@ def get_admin_character(character_id):
 
 
 def _update_character_tx(
-    tx, admin_tg_id, character_id, name, birth_date, description, wiki_url,
+    tx, admin_tg_id, character_id, name, description, wiki_url,
     position_id, version, photo_file_id, photo_position_x, photo_position_y,
     catalog_id, staff_account_id,
 ):
@@ -1219,7 +1220,7 @@ def _update_character_tx(
     photo_assignment = '' if photo_file_id is _UNSET else ', photo_file_id = %s'
     catalog_assignment = ', catalog_id = %s' if catalog_id else ''
     params = [
-        name, birth_date, description, wiki_url, position_id,
+        name, description, wiki_url, position_id,
         photo_position_x, photo_position_y,
     ]
     if photo_file_id is not _UNSET:
@@ -1230,7 +1231,7 @@ def _update_character_tx(
     tx(
         f'''
         UPDATE character
-        SET name = %s, birth_date = %s, description = %s, wiki_url = %s, position_id = %s,
+        SET name = %s, description = %s, wiki_url = %s, position_id = %s,
             photo_position_x = %s, photo_position_y = %s,
             lock_version = lock_version + 1{photo_assignment}{catalog_assignment}
         WHERE id = %s
@@ -1243,20 +1244,20 @@ def _update_character_tx(
 
 
 def update_character(
-    admin_tg_id, character_id, name, birth_date=None, description=None, wiki_url=None,
+    admin_tg_id, character_id, name, description=None, wiki_url=None,
     position_id=None, version=None, photo_file_id=_UNSET,
     photo_position_x=50, photo_position_y=50, catalog_id=None, staff_account_id=None,
 ):
     with db.transaction() as tx:
         _update_character_tx(
-            tx, admin_tg_id, character_id, name, birth_date, description, wiki_url,
+            tx, admin_tg_id, character_id, name, description, wiki_url,
             position_id, version, photo_file_id, photo_position_x, photo_position_y,
             catalog_id, staff_account_id,
         )
 
 
 def update_character_with_assignment(
-    admin_tg_id, character_id, name, owner_user_id, is_primary, birth_date=None,
+    admin_tg_id, character_id, name, owner_user_id, is_primary,
     description=None, wiki_url=None, position_id=None, version=None, photo_file_id=_UNSET,
     photo_position_x=50, photo_position_y=50, catalog_id=None, staff_account_id=None,
 ):
@@ -1268,7 +1269,7 @@ def update_character_with_assignment(
         if not current:
             raise ValueError('Персонаж не найден')
         _update_character_tx(
-            tx, admin_tg_id, character_id, name, birth_date, description, wiki_url,
+            tx, admin_tg_id, character_id, name, description, wiki_url,
             position_id, version, photo_file_id, photo_position_x, photo_position_y,
             catalog_id, staff_account_id,
         )

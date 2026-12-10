@@ -193,7 +193,6 @@ CREATE TABLE IF NOT EXISTS character (
     id            SERIAL PRIMARY KEY,
     owner_user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     name          TEXT NOT NULL UNIQUE,
-    birth_date    DATE,
     photo_file_id TEXT,
     description   TEXT,
     is_primary    BOOLEAN NOT NULL DEFAULT FALSE,
@@ -884,13 +883,53 @@ UPDATE character c SET catalog_id = 'rhinedottir'
 WHERE c.catalog_id IS NULL AND lower(c.name) = lower('Рэйндоттир')
     AND EXISTS (SELECT 1 FROM character_catalog WHERE id = 'rhinedottir');
 
-UPDATE character_catalog cc SET birth_month = EXTRACT(MONTH FROM c.birth_date), birth_day = EXTRACT(DAY FROM c.birth_date)
+DO $$
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM information_schema.columns
+        WHERE table_schema = 'public' AND table_name = 'character' AND column_name = 'birth_date'
+    ) THEN
+        UPDATE character_catalog cc SET birth_month = EXTRACT(MONTH FROM c.birth_date), birth_day = EXTRACT(DAY FROM c.birth_date)
+        FROM character c
+        WHERE c.catalog_id = cc.id AND c.birth_date IS NOT NULL AND cc.birth_month IS NULL
+            AND (
+                SELECT COUNT(DISTINCT c2.birth_date) FROM character c2
+                WHERE c2.catalog_id = cc.id AND c2.birth_date IS NOT NULL
+            ) = 1;
+    END IF;
+END $$;
+
+DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM character WHERE catalog_id IS NULL) THEN
+        RAISE EXCEPTION 'character.catalog_id contains NULL values; link the cards manually before migration';
+    END IF;
+END $$;
+ALTER TABLE character ALTER COLUMN catalog_id SET NOT NULL;
+
+ALTER TABLE character_requests ADD COLUMN IF NOT EXISTS catalog_id TEXT
+    REFERENCES character_catalog(id) ON DELETE RESTRICT;
+CREATE INDEX IF NOT EXISTS idx_character_requests_catalog_id ON character_requests (catalog_id);
+UPDATE character_requests r SET catalog_id = c.catalog_id
 FROM character c
-WHERE c.catalog_id = cc.id AND c.birth_date IS NOT NULL AND cc.birth_month IS NULL
-    AND (
-        SELECT COUNT(DISTINCT c2.birth_date) FROM character c2
-        WHERE c2.catalog_id = cc.id AND c2.birth_date IS NOT NULL
-    ) = 1;
+WHERE r.character_id = c.id AND r.catalog_id IS NULL;
+UPDATE character_requests r SET catalog_id = c.catalog_id
+FROM character c
+WHERE r.request_type = 'create' AND r.catalog_id IS NULL AND lower(r.name) = lower(c.name);
+UPDATE character_requests r SET catalog_id = cc.id
+FROM character_catalog cc
+WHERE r.catalog_id IS NULL AND lower(r.name) = lower(cc.name)
+    AND (SELECT COUNT(*) FROM character_catalog matches WHERE lower(matches.name) = lower(r.name)) = 1;
+DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM character_requests WHERE status = 'pending' AND catalog_id IS NULL) THEN
+        RAISE EXCEPTION 'Pending character requests without catalog_id require manual linking before migration';
+    END IF;
+END $$;
+ALTER TABLE character_requests ALTER COLUMN catalog_id DROP NOT NULL;
+ALTER TABLE character_requests DROP CONSTRAINT IF EXISTS character_requests_catalog_required_pending;
+ALTER TABLE character_requests ADD CONSTRAINT character_requests_catalog_required_pending
+    CHECK (catalog_id IS NOT NULL OR status <> 'pending');
 
 ALTER TABLE tag_alias ADD COLUMN IF NOT EXISTS catalog_id TEXT REFERENCES character_catalog(id) ON DELETE CASCADE;
 UPDATE tag_alias ta SET catalog_id = cc.id
@@ -929,7 +968,36 @@ BEGIN
             FOREIGN KEY (character_id) REFERENCES character_catalog(id) ON DELETE RESTRICT NOT VALID;
     END IF;
 END $$;
+ALTER TABLE tier_list_entry VALIDATE CONSTRAINT fk_tier_list_entry_catalog;
 CREATE INDEX IF NOT EXISTS idx_tier_list_entry_character ON tier_list_entry (character_id);
+
+DO $$
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM pg_views WHERE schemaname = 'frontend_public' AND viewname = 'characters'
+    ) THEN
+        EXECUTE $view$
+            CREATE OR REPLACE VIEW frontend_public.characters AS
+            SELECT
+                c.id,
+                c.owner_user_id,
+                c.name,
+                make_date(2000, cc.birth_month::integer, cc.birth_day::integer) AS birth_date,
+                c.photo_file_id,
+                c.description,
+                c.is_primary,
+                c.position_id,
+                c.wiki_url,
+                c.photo_position_x,
+                c.photo_position_y
+            FROM character c
+            JOIN users u ON u.id = c.owner_user_id
+            LEFT JOIN character_catalog cc ON cc.id = c.catalog_id
+            WHERE u.left_at IS NULL
+        $view$;
+    END IF;
+END $$;
+ALTER TABLE character DROP COLUMN IF EXISTS birth_date;
 
 ALTER TABLE tag_usage ADD COLUMN IF NOT EXISTS media_width INTEGER;
 ALTER TABLE tag_usage ADD COLUMN IF NOT EXISTS media_height INTEGER;

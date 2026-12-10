@@ -45,6 +45,10 @@ class DatabaseIntegrationTests(PostgresTestCase):
         self.assertEqual(result['character']['name'], 'Character')
         self.assertEqual(result['created_tag']['name'], 'Character')
         self.assertEqual(
+            queries.get_character_request_by_id(request_id)['catalog_id'],
+            result['character']['catalog_id'],
+        )
+        self.assertEqual(
             queries.db('SELECT status FROM character_requests WHERE id = %s', (request_id,)).one()['status'],
             'approved',
         )
@@ -167,9 +171,13 @@ class HandlerIntegrationTests(PostgresTestCase):
         description = f'Начало <b> {"длинное описание " * 500} конец'
         character = queries.create_character_row(user['id'], 'Фокалорс', None, 'photo-id', description, True)
         queries.db(
+            "UPDATE character SET wiki_url = 'https://wiki.example/character' WHERE id = %s",
+            (character['id'],),
+        ).close()
+        queries.db(
             '''
-            UPDATE character SET wiki_url = 'https://wiki.example/character',
-                birth_date = '2001-02-03' WHERE id = %s
+            UPDATE character_catalog SET birth_month = 2, birth_day = 3
+            WHERE id = (SELECT catalog_id FROM character WHERE id = %s)
             ''',
             (character['id'],),
         ).close()
