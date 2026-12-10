@@ -607,7 +607,6 @@ async def create_character_action(
     owner_user_id: int = Form(...),
     name: str = Form(...),
     catalog_id: str = Form(''),
-    birth_date: str = Form(''),
     description: str = Form(''),
     position_id: str = Form(''),
     wiki_url: str = Form(''),
@@ -630,7 +629,7 @@ async def create_character_action(
         if photo and photo.filename:
             saved_photo = await get_media_store().save_upload(photo)
         create_character(
-            session['tg_id'], owner_user_id, name, _parse_character_birthday(birth_date),
+            session['tg_id'], owner_user_id, name,
             description or None, is_primary, _optional_position_id(position_id),
             wiki_url or None, saved_photo, catalog_id or None,
         )
@@ -663,12 +662,12 @@ async def assign_character_action(
     return RedirectResponse('/admin/characters', status_code=303)
 
 
-def _character_edit_context(session, character, error=None, birth_date_input=None):
+def _character_edit_context(session, character, error=None):
     return {
         'character': character, 'positions': get_all_positions(), 'csrf_token': session['csrf'],
         'catalog_options': list_catalog_options(),
         'catalog': get_catalog_character(character['catalog_id']) if character['catalog_id'] else None,
-        'active_page': 'admin_characters', 'error': error, 'birth_date_input': birth_date_input,
+        'active_page': 'admin_characters', 'error': error,
     }
 
 
@@ -689,7 +688,6 @@ async def update_character_action(
     character_id: int,
     name: str = Form(...),
     catalog_id: str = Form(''),
-    birth_date: str | None = Form(None),
     description: str = Form(''),
     wiki_url: str = Form(''),
     position_id: str = Form(''),
@@ -729,7 +727,6 @@ async def update_character_action(
             new_photo = saved_photo
         update_character(
             session['tg_id'], character_id, name,
-            character['birth_date'] if birth_date is None else _parse_character_birthday(birth_date),
             description or None, wiki_url or None, parsed_position_id, version, new_photo,
             photo_position_x, photo_position_y, catalog_id or None,
         )
@@ -746,7 +743,7 @@ async def update_character_action(
         }
         return templates.TemplateResponse(
             request=request, name='admin/character_edit.html',
-            context=_character_edit_context(session, submitted_character, str(exc), birth_date),
+            context=_character_edit_context(session, submitted_character, str(exc)),
             status_code=409 if isinstance(exc, ConcurrentEditError) else 400,
         )
     return RedirectResponse('/admin/characters', status_code=303)
