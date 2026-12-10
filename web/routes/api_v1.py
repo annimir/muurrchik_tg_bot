@@ -176,29 +176,39 @@ def _page(items, total, page):
 
 @router.get('/media', response_model=MediaPage, response_model_exclude_none=True, summary='Материалы галереи')
 def api_media(
-    kind: str = '', tag: str = '', sort: str = 'newest', game: str = '',
-    date_from: str = '', date_to: str = '', page: int = Query(1, ge=1),
+    kind: str = '', tag: list[str] = Query(default=[]), sort: str = 'newest',
+    game: list[str] = Query(default=[]), date_from: str = '', date_to: str = '', page: int = Query(1, ge=1),
 ):
     if kind and kind not in {'photo', 'video', 'link'}:
         raise HTTPException(status_code=400, detail='Неизвестный тип медиа')
     if sort not in {'newest', 'oldest'}:
         raise HTTPException(status_code=400, detail='Неизвестная сортировка')
-    if game and not db('SELECT 1 FROM games WHERE code = %s', (game,)).one():
-        raise HTTPException(status_code=400, detail='Игра не найдена')
-    selected_tag_id = _tag_id(tag)
-    if selected_tag_id is False:
+    games = list(dict.fromkeys(name.strip() for name in game if name.strip()))
+    if games:
+        known_games = {row['code'] for row in db('SELECT code FROM games').all()}
+        if not set(games) <= known_games:
+            raise HTTPException(status_code=400, detail='Игра не найдена')
+    tag_names = [name for name in tag if name.strip()]
+    selected_tag_ids = []
+    for name in tag_names:
+        selected_tag_id = _tag_id(name)
+        if selected_tag_id is False:
+            continue
+        if selected_tag_id is not None:
+            selected_tag_ids.append(selected_tag_id)
+    if tag_names and not selected_tag_ids:
         return _page([], 0, page)
     kinds = ['video_link' if kind == 'link' else kind] if kind else None
-    tag_ids = [selected_tag_id] if selected_tag_id else None
+    tag_ids = list(dict.fromkeys(selected_tag_ids)) or None
     try:
         rows = list_media(
             tag_ids=tag_ids, kinds=kinds, sort=sort, limit=PAGE_SIZE,
             offset=(page - 1) * PAGE_SIZE,
-            date_from=_optional_date(date_from), date_to=_optional_date(date_to), game_code=game,
+            date_from=_optional_date(date_from), date_to=_optional_date(date_to), game_codes=games,
         )
         total = count_media(
             tag_ids=tag_ids, kinds=kinds,
-            date_from=_optional_date(date_from), date_to=_optional_date(date_to), game_code=game,
+            date_from=_optional_date(date_from), date_to=_optional_date(date_to), game_codes=games,
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
