@@ -169,14 +169,19 @@ class AccountPasswordIntegrationTests(PostgresTestCase):
         preauth = self.client.post('/api/auth/preauth')
         self.assertEqual(preauth.status_code, 200)
         response = self.client.post('/api/auth/password', json={
-            'preauth_token': preauth.json()['preauthToken'], 'next': '/account',
+            'preauth_token': preauth.json()['preauthToken'], 'next': f'/users/{self.user["id"]}?from=avatar',
             'admin_only': False, 'login': 'reserve_login', 'password': 'длинная фраза без VPN',
         })
         self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.json()['redirect'], f'/users/{self.user["id"]}?from=avatar')
         session = self.client.get('/api/auth/session')
         self.assertEqual(session.headers['cache-control'], 'no-store')
         self.assertTrue(session.json()['authenticated'])
         self.assertEqual(session.json()['user']['id'], str(self.user['id']))
+        self.assertEqual(
+            session.json()['user']['avatarUrl'],
+            f'http://testserver/media/users/{self.user["id"]}/avatar',
+        )
         self.assertNotIn('tg_id', session.text)
         self.assertIn('Max-Age=34560000', session.headers['set-cookie'])
         logout = self.client.post(
@@ -184,6 +189,17 @@ class AccountPasswordIntegrationTests(PostgresTestCase):
         )
         self.assertEqual(logout.status_code, 200)
         self.assertFalse(self.client.get('/api/auth/session').json()['authenticated'])
+
+    def test_login_targets_stay_on_allowed_internal_routes(self):
+        from web.login_pages import safe_login_target
+
+        self.assertEqual(safe_login_target('/users/42?from=media#role'), '/users/42?from=media#role')
+        self.assertEqual(safe_login_target('/'), '/')
+        self.assertEqual(safe_login_target('https://example.com/users/42'), '/account')
+        self.assertEqual(safe_login_target('//example.com/users/42'), '/account')
+        self.assertEqual(safe_login_target('/users\\example.com'), '/account')
+        self.assertEqual(safe_login_target('/unknown'), '/account')
+        self.assertEqual(safe_login_target(None), '/account')
 
     def test_invalid_logins_are_generic_and_throttled(self):
         self.create_password()

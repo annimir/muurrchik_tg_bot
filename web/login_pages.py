@@ -1,6 +1,6 @@
 import hmac
 import secrets
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
 
 from fastapi import HTTPException, Request
 
@@ -8,13 +8,26 @@ from config.config import config
 from web.rendering import templates
 
 PREAUTH_COOKIE = 'paimon_login_csrf'
-LOGIN_TARGETS = {'/account', '/wishes', '/tierlists/mine'}
+LOGIN_TARGET_PREFIXES = (
+    '/account', '/wishes', '/tierlists', '/users', '/characters', '/character-cards',
+    '/media', '/calendar', '/news', '/lore', '/insights', '/commands', '/help',
+)
 
 
 def safe_login_target(value, admin_only=False):
     if admin_only:
         return '/admin'
-    return value if value in LOGIN_TARGETS else '/account'
+    if not isinstance(value, str) or '\\' in value or any(ord(char) < 32 for char in value):
+        return '/account'
+    parsed = urlsplit(value)
+    if parsed.scheme or parsed.netloc or not parsed.path.startswith('/'):
+        return '/account'
+    if parsed.path == '/' or any(
+        parsed.path == prefix or parsed.path.startswith(prefix + '/')
+        for prefix in LOGIN_TARGET_PREFIXES
+    ):
+        return value
+    return '/account'
 
 
 def render_login_page(
