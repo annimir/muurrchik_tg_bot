@@ -56,6 +56,7 @@ class PublicApiTests(PostgresTestCase):
         self.assertEqual(item['author']['href'], f'/users/{self.user["id"]}')
         self.assertEqual(item['tags'], ['adventure'])
         self.assertEqual((item['width'], item['height']), (1200, 800))
+        self.assertEqual(item['thumbnailUrl'], f'http://testserver/media/files/{item["id"]}/thumbnail')
         self.assertNotIn('tg_id', item)
 
         detail = self.client.get(f'/api/v1/media/{item["id"]}')
@@ -68,6 +69,7 @@ class PublicApiTests(PostgresTestCase):
         self.assertEqual(links['items'][0]['kind'], 'link')
         self.assertEqual(links['items'][0]['sourceUrl'], 'https://youtu.be/video-id')
         self.assertTrue(links['items'][0]['image'].endswith('/static/api-media-link.svg'))
+        self.assertNotIn('thumbnailUrl', links['items'][0])
 
         self.assertEqual(self.client.get('/api/v1/media?tag=unknown').json()['total'], 0)
         self.assertEqual(self.client.get('/api/v1/media?kind=unknown').status_code, 400)
