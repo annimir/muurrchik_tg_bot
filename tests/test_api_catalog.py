@@ -88,6 +88,7 @@ class PublicCatalogApiTests(PostgresTestCase):
         self.assertEqual(news_response.status_code, 200)
         self.assertEqual(news_response.json()['content'], 'Full text')
         self.assertEqual(news_response.json()['tags'], ['community'])
+        self.assertEqual(news_response.json()['media'], [])
         self.assertEqual(self.client.get('/api/v1/news/999999').status_code, 404)
 
     def test_calendar_static_content_stats_and_search(self):
@@ -211,5 +212,5 @@ class PublicCatalogApiTests(PostgresTestCase):
             self.assertIn(path, schema['paths'])
         self.assertTrue(all(path.startswith('/api/v1/') for path in schema['paths']))
         self.assertFalse(any(name.startswith('Body_admin') for name in schema['components']['schemas']))
-        for name in ('Character', 'CanonicalCharacter', 'CanonicalCharacterOwner', 'TierList', 'TierListPreviewRow', 'CalendarEvent', 'LorePage', 'InsightsPage', 'SearchResponse'):
+        for name in ('Character', 'CanonicalCharacter', 'CanonicalCharacterOwner', 'TierList', 'TierListPreviewRow', 'CalendarEvent', 'LorePage', 'InsightsPage', 'SearchResponse', 'NewsMediaItem'):
             self.assertIn(name, schema['components']['schemas'])
