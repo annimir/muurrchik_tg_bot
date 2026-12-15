@@ -117,11 +117,18 @@ class Character(BaseModel):
     media: list[MediaItem] | None = None
 
 
+class NewsMediaItem(BaseModel):
+    url: str
+    width: int
+    height: int
+
+
 class NewsDetails(NewsItem):
     content: str
     coverImage: str | None = None
     coverAlt: str | None = None
     tags: list[str] = []
+    media: list[NewsMediaItem] = []
 
 
 class CatalogMetadata(BaseModel):

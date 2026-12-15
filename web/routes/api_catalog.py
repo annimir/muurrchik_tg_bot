@@ -20,6 +20,7 @@ from web.calendar_activity import cycle_summary
 from web.chat_insights import get_chat_insights
 from web.commands import get_paimon_command_groups
 from web.lore import get_lore
+from web.news_media import news_media_dimensions
 from web.queries import (
     get_public_character, get_public_character_tags, get_public_stats, list_active_tags,
     list_characters, list_games, list_media,
@@ -292,6 +293,7 @@ def api_news_detail(news_id: int):
         **_news_item(row),
         'content': row['content'], 'coverImage': _site_url(row['cover_image']) if row['cover_image'] else None,
         'coverAlt': row['cover_alt'], 'tags': row['tags'],
+        'media': news_media_dimensions(row['content'], row['cover_image']),
     }
 
 
