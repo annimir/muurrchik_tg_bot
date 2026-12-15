@@ -235,6 +235,21 @@ async def character_detail(request: Request, character_id: int):
     )
 
 
+@router.get('/media/files/{usage_id}/thumbnail', name='media_thumbnail')
+async def media_thumbnail(usage_id: int):
+    from fastapi.responses import FileResponse
+    from web.thumbnails import get_media_thumbnail
+
+    item = get_public_media(usage_id)
+    if not item or not item['media_file_id']:
+        raise HTTPException(status_code=404, detail='Превью не найдено')
+    try:
+        path = await get_media_thumbnail(item['media_file_id'])
+    except (OSError, ValueError):
+        raise HTTPException(status_code=404, detail='Превью недоступно') from None
+    return FileResponse(path, media_type='image/webp', headers={'Cache-Control': 'public, max-age=604800'})
+
+
 @router.get('/media/files/{usage_id}', name='media_file')
 async def media_file(usage_id: int):
     item = get_public_media(usage_id)

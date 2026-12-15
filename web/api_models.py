@@ -13,6 +13,7 @@ class MediaItem(BaseModel):
     id: str
     kind: Literal['photo', 'video', 'link']
     image: str
+    thumbnailUrl: str | None = None
     alt: str
     width: int | None = None
     height: int | None = None
